@@ -1,0 +1,209 @@
+<template>
+  <div id="app-root">
+    <!-- Official page 全屏显示 -->
+    <Officialpage v-if="showOfficial" />
+
+    <!-- 左侧主导航侧边栏（固定不动） -->
+    <Mainsidebar v-else v-model:collapsed="sidebarCollapsed" @new-project="handleNewProject" @login="handleLogin" />
+
+    <!-- 右侧内容区域（切换） -->
+    <div v-if="!showOfficial" class="content-area">
+      <transition v-if="showTransition" name="page-slide" mode="out-in">
+        <!-- Upload screen when no file is selected -->
+        <div v-if="!store.selectedFile" key="frontpage" class="upload-screen">
+          <Frontpage @file-submit="handleFileSubmit" @login-required="handleLoginRequired" />
+        </div>
+
+        <!-- CAD viewer when file is selected -->
+        <div v-else key="drawingpage" class="drawing-container">
+          <Drawingpage :file="store.selectedFile" @back="handleBack" />
+        </div>
+      </transition>
+
+      <!-- 无过渡版本（首次渲染） -->
+      <template v-else>
+        <div v-if="!store.selectedFile" class="upload-screen">
+          <Frontpage @file-submit="handleFileSubmit" @login-required="handleLoginRequired" />
+        </div>
+        <div v-else class="drawing-container">
+          <Drawingpage :file="store.selectedFile" @back="handleBack" />
+        </div>
+      </template>
+    </div>
+
+    <!-- Login Modal -->
+    <LoginModal v-model:visible="loginModalVisible" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ElMessage } from 'element-plus'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+
+import Mainsidebar from './components/front-page/Mainsidebar.vue'
+import LoginModal from './components/front-page/Modals/LoginModal.vue'
+import { initializeLocale } from './locale'
+import Drawingpage from './pages/Drawingpage.vue'
+import Frontpage from './pages/Frontpage.vue'
+import Officialpage from './pages/Officialpage.vue'
+import { store } from './store'
+
+const route = useRoute()
+const showOfficial = computed(() => route.path === '/official')
+const showTransition = ref(false)
+const sidebarCollapsed = ref(false)
+const loginModalVisible = ref(false)
+
+onMounted(() => {
+  initializeLocale()
+  requestAnimationFrame(() => {
+    showTransition.value = true
+  })
+})
+
+const handleLoginRequired = () => {
+  ElMessage.warning('请先登录后再使用')
+  loginModalVisible.value = true
+}
+
+const handleLogin = () => {
+  loginModalVisible.value = true
+}
+
+const handleFileSubmit = (file: File | null, text: string) => {
+  if (file) {
+    store.selectedFile = file
+    store.inputText = text
+  }
+}
+
+const handleBack = () => {
+  store.selectedFile = null
+}
+
+const handleNewProject = () => {
+  store.selectedFile = null
+}
+</script>
+
+<style scoped>
+#app-root {
+  height: 100vh;
+  width: 100vw;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+}
+
+/* Custom scrollbar */
+#app-root::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+#app-root::-webkit-scrollbar-track {
+  background: #f6f8fa;
+}
+
+#app-root::-webkit-scrollbar-thumb {
+  background: #5a5b5c;
+  border-radius: 4px;
+}
+
+#app-root::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Firefox */
+#app-root {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f6f8fa;
+}
+
+.content-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.upload-screen {
+  flex: 1;
+  width: 100%;
+  background-color: #f6f8fa;
+  pointer-events: auto;
+  overflow: auto;
+}
+
+.drawing-container {
+  flex: 1;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Page transition animations */
+.page-slide-enter-active,
+.page-slide-leave-active {
+  transition: all 0.3s ease-in-out;
+}
+
+.page-slide-enter-from {
+  opacity: 0;
+  transform: translateX(-20px);
+}
+
+.page-slide-enter-to {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.page-slide-leave-from {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.page-slide-leave-to {
+  opacity: 0;
+  transform: translateX(20px);
+}
+</style>
+
+<style>
+/* Custom ElMessage styles */
+.el-message {
+  --el-message-bg-color: #ffffff;
+  --el-message-border-color: #e8f4ff;
+  --el-message-text-color: #303133;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.el-message--success {
+  --el-message-bg-color: #e8f4ff;
+  --el-message-border-color: #d0e8ff;
+  border-left: 4px solid #3761ff;
+}
+
+.el-message--warning {
+  --el-message-bg-color: #fff8e6;
+  --el-message-border-color: #ffe9c4;
+  border-left: 4px solid #ff9500;
+}
+
+.el-message--error {
+  --el-message-bg-color: #ffebeb;
+  --el-message-border-color: #ffd6d6;
+  border-left: 4px solid #ff4d4f;
+}
+
+.el-message--info {
+  --el-message-bg-color: #f4f4f5;
+  --el-message-border-color: #e9e9eb;
+  border-left: 4px solid #909399;
+}
+
+.el-message .el-message__content {
+  font-size: 14px;
+}
+</style>

@@ -1,0 +1,609 @@
+<template>
+  <!-- 侧边栏根节点 -->
+  <div :class="['dashboard-sidebar', { collapsed }]">
+    <!-- 内部内容容器 - 固定宽度，防止被压缩 -->
+    <div class="sidebar-inner-container">
+      <!-- Logo 区域 -->
+      <div class="sidebar-logo">
+        <div class="logo-left">
+          <img src="/logo.png" class="logo-icon" alt="logo" />
+        </div>
+        <!-- 只在展开时显示折叠按钮 -->
+        <el-icon v-if="!collapsed" class="collapse-icon" @click="toggleCollapse">
+          <Fold />
+        </el-icon>
+      </div>
+
+      <!-- 新建按钮 -->
+      <div class="new-project-btn">
+        <el-button type="primary" round class="full-width-btn" @click="emit('new-project')">
+          <el-icon style="margin-right: 8px"><Plus /></el-icon>
+          新建算量项目
+        </el-button>
+      </div>
+
+      <!-- 导航菜单 -->
+      <nav class="sidebar-nav">
+        <div class="nav-section-title">功能菜单</div>
+        <ul class="nav-list">
+          <li
+            v-for="(item, index) in navItems"
+            :key="index"
+            :class="['nav-item', { active: item.active }]"
+            :title="item.title"
+            @click="handleNavClick(index)"
+          >
+            <el-icon class="nav-icon">
+              <component :is="item.icon" />
+            </el-icon>
+            <span class="nav-text">{{ item.title }}</span>
+          </li>
+        </ul>
+      </nav>
+
+      <!-- 历史记录模块 -->
+      <div class="history-section">
+        <div class="history-header">历史记录</div>
+
+        <!-- 未登录时显示一行登录提示 -->
+        <div v-if="!isLoggedIn" class="history-empty">
+          <span class="history-empty-text">登录后可查看历史记录</span>
+        </div>
+
+        <!-- 登录后显示完整历史记录 -->
+        <template v-else>
+          <el-tabs v-model="activeHistoryTab" class="history-tabs">
+            <el-tab-pane label="算量项目" name="project" />
+            <el-tab-pane label="知识问答" name="qa" />
+            <el-tab-pane label="BIM模型" name="bim" />
+          </el-tabs>
+
+          <div class="history-list">
+            <div
+              v-for="(item, index) in historyItems"
+              :key="index"
+              class="history-item"
+            >
+              <span class="history-title">{{ item.title }}</span>
+              <el-icon
+                :class="['history-star', { starred: item.starred }]"
+                @click.stop="toggleStar(index)"
+              >
+                <Star />
+              </el-icon>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- 底部浮动模块 -->
+      <div class="sidebar-bottom">
+        <!-- 算量充值卡片 - 仅登录时显示 -->
+        <div v-if="isLoggedIn" class="recharge-card">
+          <div class="recharge-title">算量充值</div>
+          <div class="recharge-desc">当前剩余算量次数 <span class="recharge-count">XX</span></div>
+          <el-button type="primary" class="recharge-btn">立即充值</el-button>
+        </div>
+
+        <!-- 用户信息 - 已登录状态 -->
+        <div v-if="isLoggedIn" class="user-info">
+          <el-avatar :size="36" :src="user.avatar" />
+          <div class="user-details">
+            <div class="user-name">{{ user.nickname }}</div>
+            <div class="user-phone">{{ user.phone }}</div>
+          </div>
+          <el-icon class="user-menu">
+            <MoreFilled />
+          </el-icon>
+        </div>
+
+        <!-- 登录提示 - 未登录状态 -->
+        <div v-else class="user-info guest-info">
+          <el-avatar :size="36" class="guest-avatar">
+            <el-icon :size="20"><User /></el-icon>
+          </el-avatar>
+          <div class="user-details">
+            <div class="user-name login-hint" @click="handleLoginClick">登录</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 悬浮展开按钮 - 仅在折叠时显示 -->
+  <div v-if="collapsed" class="floating-expand-btn" @click="toggleCollapse">
+    <el-icon><Expand /></el-icon>
+  </div>
+</template>
+
+<script setup lang="ts">
+import {
+  Box,
+  Expand,
+  Fold,
+  MoreFilled,
+  Odometer,
+  Plus,
+  QuestionFilled,
+  Star,
+  User
+} from '@element-plus/icons-vue'
+import { computed, markRaw,ref } from 'vue'
+
+import { isLoggedIn, user } from '@/store'
+
+const props = defineProps<{
+  collapsed?: boolean
+}>()
+
+const emit = defineEmits<{
+  'update:collapsed': [value: boolean]
+  'navigate': [path: string]
+  'new-project': []
+  'login': []
+}>()
+
+const toggleCollapse = () => {
+  emit('update:collapsed', !props.collapsed)
+}
+
+// 当前激活的历史标签页
+const activeHistoryTab = ref('project')
+
+// 导航菜单项
+const navItems = ref([
+  { title: '消防工程算量', icon: markRaw(Odometer), active: true, path: '/quantity' },
+  { title: '算量知识问答', icon: markRaw(QuestionFilled), active: false, path: '/qa' },
+  { title: 'BIM模型生成', icon: markRaw(Box), active: false, path: '/bim' }
+])
+
+// 导航点击处理
+const handleNavClick = (index: number) => {
+  if (!isLoggedIn.value) {
+    emit('login')
+    return
+  }
+  navItems.value.forEach((item, i) => {
+    item.active = i === index
+  })
+  emit('navigate', navItems.value[index].path)
+}
+
+// 登录点击处理
+const handleLoginClick = () => {
+  emit('login')
+}
+
+// 所有历史记录数据
+const allHistoryItems = ref([
+  { type: 'project', title: '苏州吴江区XX项目消防工程算量...', starred: false },
+  { type: 'project', title: '上海浦东XX商业综合体消防工程...', starred: true },
+  { type: 'project', title: '北京朝阳区XX小区消防工程算量...', starred: false },
+  { type: 'qa', title: '消防喷淋系统设计规范有哪些？', starred: true },
+  { type: 'qa', title: '消火栓间距如何计算？', starred: false },
+  { type: 'qa', title: '火灾自动报警系统布线要求', starred: false },
+  { type: 'bim', title: '深圳南山区XX写字楼BIM模型', starred: false },
+  { type: 'bim', title: '广州天河区XX购物中心BIM...', starred: true },
+  { type: 'bim', title: '杭州西湖区XX酒店BIM模型...', starred: false }
+])
+
+// 根据当前 Tab 过滤历史记录
+const historyItems = computed(() => {
+  if (!isLoggedIn.value) return []
+  return allHistoryItems.value.filter(item => item.type === activeHistoryTab.value)
+})
+
+// 收藏切换
+const toggleStar = (index: number) => {
+  historyItems.value[index].starred = !historyItems.value[index].starred
+}
+</script>
+
+<style scoped>
+/* 侧边栏根节点 */
+.dashboard-sidebar {
+  width: 280px;
+  height: 100%;
+  background-color: #ffffff;
+  border-right: 1px solid #e8e8e8;
+  overflow: hidden;
+  transition: width 0.3s ease;
+  flex-shrink: 0;
+}
+
+.dashboard-sidebar.collapsed {
+  width: 0;
+  border-right: none;
+}
+
+/* 内部内容容器 - 固定宽度，防止被压缩 */
+.sidebar-inner-container {
+  width: 280px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Logo 区域 */
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 16px;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
+}
+
+.logo-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.logo-icon {
+  width: 96px;
+  height: 32px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.logo-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+}
+
+.collapse-icon {
+  font-size: 18px;
+  color: #666;
+  cursor: pointer;
+  padding: 4px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.collapse-icon:hover {
+  color: #1890ff;
+}
+
+/* 新建按钮 */
+.new-project-btn {
+  padding: 16px;
+  flex-shrink: 0;
+}
+
+.full-width-btn {
+  width: 100%;
+  height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  background: #3761ff !important;
+  border-color: #3761ff !important;
+  transition: all 0.2s ease;
+}
+
+.full-width-btn:hover {
+  background: #2b4dff !important;
+  border-color: #2b4dff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(55, 97, 255, 0.35);
+}
+
+.full-width-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(55, 97, 255, 0.25);
+}
+
+/* 导航菜单 */
+.sidebar-nav {
+  padding: 0 12px 16px;
+  flex-shrink: 0;
+}
+
+.nav-section-title {
+  font-size: 12px;
+  color: #999;
+  padding: 8px 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.nav-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin: 4px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #666;
+  overflow: hidden;
+}
+
+.nav-item:hover {
+  background-color: #f5f5f5;
+}
+
+.nav-item.active {
+  background-color: #f0f0f0;
+  color: #1a1a1a;
+  font-weight: 500;
+}
+
+.nav-icon {
+  font-size: 18px;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.nav-text {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* 历史记录模块 */
+.history-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.history-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 16px;
+}
+
+.history-empty-text {
+  font-size: 13px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.history-header {
+  font-size: 12px;
+  color: #999;
+  padding: 8px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.history-tabs {
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.history-tabs :deep(.el-tabs__header) {
+  margin: 0;
+}
+
+.history-tabs :deep(.el-tabs__nav-wrap::after) {
+  display: none;
+}
+
+.history-tabs :deep(.el-tabs__item) {
+  font-size: 13px;
+  padding: 0 12px;
+  height: 32px;
+  line-height: 32px;
+}
+
+.history-tabs :deep(.el-tabs__item.is-active) {
+  color: #1890ff;
+}
+
+.history-tabs :deep(.el-tabs__active-bar) {
+  height: 2px;
+}
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0 -4px;
+}
+
+/* 历史记录项 */
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 4px;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.history-item:last-child {
+  border-bottom: none;
+}
+
+.history-title {
+  flex: 1;
+  font-size: 13px;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 8px;
+}
+
+.history-star {
+  font-size: 14px;
+  color: #ccc;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.2s ease;
+}
+
+.history-star:hover,
+.history-star.starred {
+  color: #ffb800;
+}
+
+/* 底部浮动模块 */
+.sidebar-bottom {
+  padding: 16px;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 20%);
+  flex-shrink: 0;
+}
+
+/* 算量充值卡片 */
+.recharge-card {
+  background: linear-gradient(135deg, #f3e8ff 0%, #e8d5ff 100%);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.recharge-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin-bottom: 4px;
+}
+
+.recharge-desc {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 12px;
+}
+
+.recharge-count {
+  color: #1890ff;
+  font-weight: 600;
+}
+
+.recharge-btn {
+  width: 100%;
+  height: 36px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.recharge-btn:hover {
+  background-color: #f8fafc;
+  border-color: #3761ff;
+  color: #3761ff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(55, 97, 255, 0.15);
+}
+
+.recharge-btn:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* 用户信息 */
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background-color: #fafafa;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.user-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1a1a1a;
+}
+
+.user-phone {
+  font-size: 12px;
+  color: #999;
+}
+
+.user-menu {
+  font-size: 18px;
+  color: #999;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.user-menu:hover {
+  color: #666;
+}
+
+/* 访客状态样式 */
+.guest-info {
+  background-color: #f5f5f5;
+  cursor: default;
+}
+
+.guest-avatar {
+  background-color: #e0e0e0;
+  color: #999;
+}
+
+.login-hint {
+  color: #3761ff;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.login-hint:hover {
+  color: #2b4dff;
+}
+
+/* 悬浮展开按钮 */
+.floating-expand-btn {
+  position: fixed;
+  left: 0;
+  top: 24px;
+  z-index: 999;
+  width: 28px;
+  height: 48px;
+  background-color: #ffffff;
+  border: 1px solid #e8e8e8;
+  border-left: none;
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #666;
+}
+
+.floating-expand-btn:hover {
+  background-color: #f0f5ff;
+  color: #1890ff;
+  box-shadow: 2px 0 12px rgba(24, 144, 255, 0.2);
+}
+
+.floating-expand-btn:active {
+  transform: scale(0.95);
+}
+
+.floating-expand-btn .el-icon {
+  font-size: 16px;
+}
+</style>
