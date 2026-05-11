@@ -1,4 +1,5 @@
 import { reactive, ref } from 'vue'
+import { getUserInfo } from './api/user'
 
 export const store = reactive<{
   selectedFile: File | null
@@ -47,4 +48,29 @@ const savedToken = localStorage.getItem('auth_token')
 if (savedToken) {
   authToken.value = savedToken
   isLoggedIn.value = true
+  // Fetch user info if token exists
+  fetchCurrentUser()
+}
+
+export async function fetchCurrentUser() {
+  const token = authToken.value || localStorage.getItem('auth_token')
+  if (!token) {
+    return
+  }
+  try {
+    const res = await getUserInfo(token)
+    if (res.code === 200 && res.data) {
+      user.nickname = res.data.userName
+      user.email = res.data.email
+      if (res.data.avatar) {
+        user.avatar = res.data.avatar
+      }
+    } else {
+      // Token invalid or expired, clear login state
+      logout()
+    }
+  } catch {
+    // Network error, keep token but don't update user info
+    console.warn('Failed to fetch user info, will retry on next page load')
+  }
 }

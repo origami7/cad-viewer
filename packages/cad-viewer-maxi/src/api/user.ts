@@ -24,6 +24,17 @@ export interface LoginResponse {
   } | null
 }
 
+export interface UserInfoResponse {
+  code: number
+  msg: string
+  data: {
+    userId: number
+    userName: string
+    email: string
+    avatar?: string
+  } | null
+}
+
 export async function sendCode(email: string): Promise<SendCodeResponse> {
   const response = await fetch(`${BASE_URL}/user/send-code`, {
     method: 'POST',
@@ -41,6 +52,20 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
+  })
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function getUserInfo(token: string): Promise<UserInfoResponse> {
+  const response = await fetch(`${BASE_URL}/user/info`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
   })
   if (!response.ok) {
     throw new Error(`网络错误: ${response.status}`)
