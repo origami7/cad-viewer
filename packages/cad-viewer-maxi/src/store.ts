@@ -9,22 +9,42 @@ export const store = reactive<{
 })
 
 export const isLoggedIn = ref(false)
+export const authToken = ref('')
 export const user = reactive({
   nickname: 'MOMO',
-  phone: '153****8899',
+  email: '',
   avatar: 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
 })
 
-export function login(phone: string, nickname = 'MOMO') {
+function persistToken(token: string) {
+  if (token) {
+    localStorage.setItem('auth_token', token)
+  } else {
+    localStorage.removeItem('auth_token')
+  }
+}
+
+export function login(emailAddr: string, nickname = 'MOMO', token = '') {
   isLoggedIn.value = true
-  user.phone = phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')
+  user.email = emailAddr
   user.nickname = nickname
+  authToken.value = token
+  persistToken(token)
 }
 
 export function logout() {
   isLoggedIn.value = false
+  authToken.value = ''
   user.nickname = 'MOMO'
-  user.phone = '153****8899'
+  user.email = ''
   store.selectedFile = null
   store.inputText = ''
+  persistToken('')
+}
+
+// Initialize token from localStorage on module load
+const savedToken = localStorage.getItem('auth_token')
+if (savedToken) {
+  authToken.value = savedToken
+  isLoggedIn.value = true
 }

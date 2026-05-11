@@ -90,7 +90,7 @@
           <el-avatar :size="36" :src="user.avatar" />
           <div class="user-details">
             <div class="user-name">{{ user.nickname }}</div>
-            <div class="user-phone">{{ user.phone }}</div>
+            <div class="user-email">{{ user.email }}</div>
           </div>
           <el-icon class="user-menu">
             <MoreFilled />
@@ -534,7 +534,7 @@ const toggleStar = (index: number) => {
   color: #1a1a1a;
 }
 
-.user-phone {
+.user-email {
   font-size: 12px;
   color: #999;
 }

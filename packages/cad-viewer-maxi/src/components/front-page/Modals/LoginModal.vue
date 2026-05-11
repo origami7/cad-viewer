@@ -39,24 +39,23 @@
             <!-- Divider -->
             <div class="split-divider"></div>
 
-            <!-- Right: Phone Login -->
+            <!-- Right: Email Login -->
             <div class="split-right">
-              <h3 class="section-title">手机号快捷登录</h3>
+              <h3 class="section-title">邮箱验证码登录</h3>
 
-              <!-- Phone Input -->
+              <!-- Email Input -->
               <div class="input-group">
                 <el-input
-                  v-model="phoneNumber"
-                  placeholder="请输入手机号"
-                  maxlength="11"
+                  v-model="email"
+                  placeholder="请输入邮箱地址"
                   class="custom-input"
                 />
               </div>
 
-              <!-- SMS Code Input -->
+              <!-- Verification Code Input -->
               <div class="input-group">
                 <el-input
-                  v-model="smsCode"
+                  v-model="verifyCode"
                   placeholder="请输入验证码"
                   maxlength="6"
                   class="custom-input"
@@ -64,10 +63,10 @@
                   <template #suffix>
                     <button
                       class="send-code-btn"
-                      :disabled="countdown > 0"
+                      :disabled="countdown > 0 || sendLoading"
                       @click="handleSendCode"
                     >
-                      {{ countdown > 0 ? `${countdown}s` : '发送验证码' }}
+                      {{ sendLoading ? '发送中...' : countdown > 0 ? `${countdown}s` : '发送验证码' }}
                     </button>
                   </template>
                 </el-input>
@@ -77,10 +76,14 @@
               <el-button
                 type="primary"
                 class="login-btn"
+                :loading="loginLoading"
                 @click="handleLogin"
               >
-                <el-icon style="margin-right: 6px"><Lightning /></el-icon>
-                登录
+                <template v-if="!loginLoading">
+                  <el-icon style="margin-right: 6px"><Lightning /></el-icon>
+                  登录
+                </template>
+                <template v-else>登录中...</template>
               </el-button>
 
               <!-- Agreement Checkbox -->
@@ -137,9 +140,10 @@
 <script setup lang="ts">
 import { Lightning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
-import { login } from '@/store'
+import { login as apiLogin, sendCode } from '@/api/user'
+import { login as storeLogin } from '@/store'
 
 defineProps<{
   visible: boolean
@@ -150,23 +154,41 @@ const emit = defineEmits<{
   success: []
 }>()
 
-const phoneNumber = ref('')
-const smsCode = ref('')
+const email = ref('')
+const verifyCode = ref('')
 const isAgreed = ref(false)
 const showAgreementDialog = ref(false)
 const countdown = ref(0)
+const sendLoading = ref(false)
+const loginLoading = ref(false)
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 const handleClose = () => {
   emit('update:visible', false)
 }
 
-const handleSendCode = () => {
-  if (!phoneNumber.value || !/^1[3-9]\d{9}$/.test(phoneNumber.value)) {
-    ElMessage.warning('请输入正确的手机号')
+const handleSendCode = async () => {
+  if (!email.value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
+    ElMessage.warning('请输入正确的邮箱地址')
     return
   }
-  ElMessage.success('验证码已发送')
+  sendLoading.value = true
+  try {
+    const res = await sendCode(email.value)
+    if (res.code === 200) {
+      ElMessage.success('验证码已发送')
+      startCountdown()
+    } else {
+      ElMessage.error(res.msg || '发送失败，请稍后重试')
+    }
+  } catch {
+    ElMessage.error('网络异常，请检查网络连接')
+  } finally {
+    sendLoading.value = false
+  }
+}
+
+const startCountdown = () => {
   countdown.value = 60
   countdownTimer = setInterval(() => {
     countdown.value--
@@ -194,19 +216,42 @@ const handleAgreementConfirm = () => {
   performLogin()
 }
 
-const performLogin = () => {
-  if (!phoneNumber.value || !/^1[3-9]\d{9}$/.test(phoneNumber.value)) {
-    ElMessage.warning('请输入正确的手机号')
+const performLogin = async () => {
+  if (!email.value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
+    ElMessage.warning('请输入正确的邮箱地址')
     return
   }
-  if (!smsCode.value || smsCode.value.length < 4) {
+  if (!verifyCode.value || verifyCode.value.length < 4) {
     ElMessage.warning('请输入验证码')
     return
   }
-  login(phoneNumber.value)
-  ElMessage.success('登录成功')
-  emit('update:visible', false)
-  emit('success')
+  loginLoading.value = true
+  try {
+    const res = await apiLogin({ email: email.value, passCode: verifyCode.value })
+    if (res.code === 200 && res.data) {
+      storeLogin(email.value, res.data.userName, res.data.token)
+      ElMessage.success('登录成功')
+      emit('update:visible', false)
+      emit('success')
+    } else {
+      ElMessage.error(res.msg || '登录失败，请检查验证码')
+      verifyCode.value = ''
+      await nextTick()
+      focusVerifyCodeInput()
+    }
+  } catch {
+    ElMessage.error('网络异常，请检查网络连接')
+    verifyCode.value = ''
+    await nextTick()
+    focusVerifyCodeInput()
+  } finally {
+    loginLoading.value = false
+  }
+}
+
+const focusVerifyCodeInput = () => {
+  const input = document.querySelector<HTMLInputElement>('.verify-code-input .el-input__inner')
+  input?.focus()
 }
 </script>
 
@@ -373,6 +418,10 @@ const performLogin = () => {
 .send-code-btn:disabled {
   color: #ccc;
   cursor: not-allowed;
+}
+
+.send-code-btn:disabled:hover {
+  color: #ccc;
 }
 
 .login-btn {
