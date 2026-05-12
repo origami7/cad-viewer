@@ -175,7 +175,7 @@ const handleSendCode = async () => {
   sendLoading.value = true
   try {
     const res = await sendCode(email.value)
-    if (res.code === 200) {
+    if (res.code === 200 && res.data === true) {
       ElMessage.success('验证码已发送')
       startCountdown()
     } else {
@@ -227,7 +227,7 @@ const performLogin = async () => {
   }
   loginLoading.value = true
   try {
-    const res = await apiLogin({ email: email.value, passCode: verifyCode.value })
+    const res = await apiLogin({ email: email.value, code: verifyCode.value })
     if (res.code === 200 && res.data) {
       storeLogin(email.value, res.data.userName, res.data.token)
       ElMessage.success('登录成功')

@@ -7,11 +7,12 @@ export interface SendCodeRequest {
 export interface SendCodeResponse {
   code: number
   msg: string
+  data: boolean
 }
 
 export interface LoginRequest {
   email: string
-  passCode: string
+  code: string
 }
 
 export interface LoginResponse {
@@ -28,10 +29,13 @@ export interface UserInfoResponse {
   code: number
   msg: string
   data: {
-    userId: number
+    id: number
     userName: string
+    phone: string
     email: string
-    avatar?: string
+    channelId: number
+    status: number
+    createTime: string
   } | null
 }
 
@@ -48,7 +52,7 @@ export async function sendCode(email: string): Promise<SendCodeResponse> {
 }
 
 export async function login(data: LoginRequest): Promise<LoginResponse> {
-  const response = await fetch(`${BASE_URL}/user/login`, {
+  const response = await fetch(`${BASE_URL}/user/login-by-code`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -60,11 +64,11 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
 }
 
 export async function getUserInfo(token: string): Promise<UserInfoResponse> {
-  const response = await fetch(`${BASE_URL}/user/info`, {
+  const response = await fetch(`${BASE_URL}/user/me`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
+      mtoken: token,
     },
   })
   if (!response.ok) {

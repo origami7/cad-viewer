@@ -50,6 +50,7 @@ export default defineConfig(({ command, mode }) => {
         '/api': {
           target: 'http://127.0.0.1:8120', // 'http://test.api.maxi.com.cn',
           changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
         },
       },
     },

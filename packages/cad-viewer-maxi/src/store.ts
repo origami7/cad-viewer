@@ -62,15 +62,10 @@ export async function fetchCurrentUser() {
     if (res.code === 200 && res.data) {
       user.nickname = res.data.userName
       user.email = res.data.email
-      if (res.data.avatar) {
-        user.avatar = res.data.avatar
-      }
     } else {
-      // Token invalid or expired, clear login state
       logout()
     }
   } catch {
-    // Network error, keep token but don't update user info
     console.warn('Failed to fetch user info, will retry on next page load')
   }
 }
