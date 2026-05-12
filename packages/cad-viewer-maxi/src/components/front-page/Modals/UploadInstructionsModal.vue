@@ -105,10 +105,11 @@
             <button class="btn-secondary" @click="handleClose">取消</button>
             <button
               class="btn-primary"
-              :disabled="!selectedFile"
+              :disabled="!selectedFile || uploading"
               @click="handleConfirm"
             >
-              上传
+              <span v-if="uploading">上传中...</span>
+              <span v-else>上传</span>
             </button>
           </div>
         </div>
@@ -118,7 +119,10 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
 import { ref, watch } from 'vue'
+
+import { dwg2dxf, type Dwg2dxfResult } from '@/api/dwg'
 
 const props = defineProps<{
   visible: boolean
@@ -126,15 +130,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
-  confirm: [file: File | null]
+  confirm: [file: File | null, dwgResult?: Dwg2dxfResult]
 }>()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const selectedFile = ref<File | null>(null)
+const uploading = ref(false)
 
 watch(() => props.visible, (newVal) => {
   if (!newVal) {
     selectedFile.value = null
+    uploading.value = false
   }
 })
 
@@ -160,9 +166,22 @@ const handleClose = () => {
   emit('update:visible', false)
 }
 
-const handleConfirm = () => {
-  emit('confirm', selectedFile.value)
-  emit('update:visible', false)
+const handleConfirm = async () => {
+  if (!selectedFile.value) return
+
+  uploading.value = true
+  let dwgResult: Dwg2dxfResult | undefined
+
+  try {
+    dwgResult = await dwg2dxf(selectedFile.value)
+    emit('confirm', selectedFile.value, dwgResult)
+    emit('update:visible', false)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '文件转换失败'
+    ElMessage.error(msg)
+  } finally {
+    uploading.value = false
+  }
 }
 
 const formatFileSize = (bytes: number): string => {

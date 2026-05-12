@@ -181,9 +181,13 @@ const handleGuideDialogCancel = () => {
 }
 
 // 上传须知弹窗确认
-const handleInstructionsDialogConfirm = (file: File | null) => {
+const handleInstructionsDialogConfirm = (file: File | null, _dwgResult?: any) => {
   if (file) {
     selectedFile.value = file
+    // 根据选择的专业自动填写输入框
+    // 例如 "消防工程、给排水工程" -> "请帮我进行消防工程、给排水工程算量"
+    const typeText = displayProjectTypes.value.replace(/专业$/, '')
+    inputText.value = `请帮我进行${typeText}算量`
     ElMessage.success('文件已选择，请填写需求后发送')
   }
 }
