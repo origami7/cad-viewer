@@ -5,7 +5,6 @@
       <el-icon class="collapse-btn" @click="emit('back')">
         <Back />
       </el-icon>
-      <el-button type="primary" circle class="new-task-btn" :icon="Plus" />
     </div>
 
     <!-- 中间对话与进度流区域 -->
@@ -113,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { Back, Check, Document, Loading,Paperclip, Plus, Promotion } from '@element-plus/icons-vue'
+import { Back, Check, Document, Loading, Paperclip, Promotion } from '@element-plus/icons-vue'
 
 // Message types
 export interface ChatMessage {
@@ -208,11 +207,6 @@ const getStepIcon = (status: string) => {
 
 .collapse-btn:hover {
   color: #1890ff;
-}
-
-.new-task-btn {
-  width: 32px;
-  height: 32px;
 }
 
 /* 中间对话与进度区域 */

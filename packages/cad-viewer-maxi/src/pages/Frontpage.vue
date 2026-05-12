@@ -15,7 +15,7 @@
           <div class="features-section">
             <el-row :gutter="24">
               <el-col :span="8">
-                <div class="feature-card" @click="handleFeatureClick(0)">
+                <div class="feature-card">
                   <div class="feature-icon primary">
                     <el-icon :size="28"><Connection /></el-icon>
                   </div>
@@ -24,7 +24,7 @@
                 </div>
               </el-col>
               <el-col :span="8">
-                <div class="feature-card" @click="handleFeatureClick(1)">
+                <div class="feature-card">
                   <div class="feature-icon primary">
                     <el-icon :size="28"><DataLine /></el-icon>
                   </div>
@@ -33,7 +33,7 @@
                 </div>
               </el-col>
               <el-col :span="8">
-                <div class="feature-card" @click="handleFeatureClick(2)">
+                <div class="feature-card">
                   <div class="feature-icon primary">
                     <el-icon :size="28"><Edit /></el-icon>
                   </div>
@@ -208,16 +208,6 @@ const handleSend = () => {
   if (fileInputRef.value) {
     fileInputRef.value.value = ''
   }
-}
-
-// 功能卡片点击
-const handleFeatureClick = (index: number) => {
-  if (!isLoggedIn.value) {
-    emit('login-required')
-    return
-  }
-  const features = ['AI一键算量', '算量结果可视化', '支持复核完善']
-  console.log('点击功能:', features[index])
 }
 </script>
 
