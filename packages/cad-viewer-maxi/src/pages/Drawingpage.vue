@@ -36,7 +36,7 @@ import {
 } from '@mlightcad/cad-simple-viewer'
 import { MlCadViewer } from '@mlightcad/cad-viewer'
 import { ElMessage } from 'element-plus'
-import { ref } from 'vue'
+import { onUnmounted, ref } from 'vue'
 
 import { AcApQuitCmd } from '../commands'
 import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
@@ -71,6 +71,10 @@ interface ProgressStep {
 // Messages & Progress
 const messages = ref<ChatMessage[]>([])
 const taskProgress = ref<ProgressStep[]>([])
+
+// Timer refs for cleanup
+let progressInterval: ReturnType<typeof setInterval> | null = null
+let progressTimeout: ReturnType<typeof setTimeout> | null = null
 
 // Initialize
 const initialize = () => {
@@ -150,13 +154,13 @@ const simulateProgress = () => {
   ]
 
   let stepIndex = 0
-  const interval = setInterval(() => {
+  progressInterval = setInterval(() => {
     if (stepIndex < steps.length) {
       taskProgress.value = [...steps.slice(0, stepIndex + 1)]
       stepIndex++
     } else {
-      clearInterval(interval)
-      setTimeout(() => {
+      clearProgressInterval()
+      progressTimeout = setTimeout(() => {
         taskProgress.value = [
           { title: '完成任务理解', status: 'completed' },
           { title: '完成图纸预处理', status: 'completed' },
@@ -169,9 +173,24 @@ const simulateProgress = () => {
   }, 2000)
 }
 
+function clearProgressInterval() {
+  if (progressInterval !== null) {
+    clearInterval(progressInterval)
+    progressInterval = null
+  }
+}
+
 const handleBack = () => {
   emit('back')
 }
+
+onUnmounted(() => {
+  clearProgressInterval()
+  if (progressTimeout !== null) {
+    clearTimeout(progressTimeout)
+    progressTimeout = null
+  }
+})
 </script>
 
 <style scoped>
