@@ -92,9 +92,19 @@
             <div class="user-name">{{ user.nickname }}</div>
             <div class="user-email">{{ user.email }}</div>
           </div>
-          <el-icon class="user-menu">
-            <MoreFilled />
-          </el-icon>
+          <el-dropdown trigger="click" popper-class="user-dropdown" @command="handleUserCommand">
+            <el-icon class="user-menu">
+              <MoreFilled />
+            </el-icon>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="settings">设置</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <span class="danger-item">退出登录</span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
 
         <!-- 登录提示 - 未登录状态 -->
@@ -130,7 +140,7 @@ import {
 } from '@element-plus/icons-vue'
 import { computed, markRaw,ref } from 'vue'
 
-import { isLoggedIn, user } from '@/store'
+import { isLoggedIn, logout, user } from '@/store'
 
 const props = defineProps<{
   collapsed?: boolean
@@ -141,6 +151,7 @@ const emit = defineEmits<{
   'navigate': [path: string]
   'new-project': []
   'login': []
+  'logout': []
 }>()
 
 const toggleCollapse = () => {
@@ -172,6 +183,16 @@ const handleNavClick = (index: number) => {
 // 登录点击处理
 const handleLoginClick = () => {
   emit('login')
+}
+
+// 用户下拉菜单命令处理
+const handleUserCommand = (command: string) => {
+  if (command === 'logout') {
+    logout()
+    emit('logout')
+  } else if (command === 'settings') {
+    console.log('settings')
+  }
 }
 
 // 所有历史记录数据
@@ -544,6 +565,7 @@ const toggleStar = (index: number) => {
   color: #999;
   cursor: pointer;
   flex-shrink: 0;
+  outline: none;
 }
 
 .user-menu:hover {
@@ -605,5 +627,77 @@ const toggleStar = (index: number) => {
 
 .floating-expand-btn .el-icon {
   font-size: 16px;
+}
+</style>
+
+<style>
+/* 全局样式 - 强制用户下拉菜单白底亮色，不受暗色模式影响 */
+.user-dropdown {
+  background-color: #ffffff !important;
+  border: 1px solid #e8e8e8 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+}
+
+.user-dropdown .el-dropdown-menu {
+  background-color: #ffffff !important;
+  border: none !important;
+  padding: 4px 0 !important;
+}
+
+.user-dropdown .el-dropdown-menu__item {
+  color: #333333 !important;
+  font-size: 14px !important;
+  padding: 8px 16px !important;
+  line-height: 1.5 !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
+  background-color: transparent !important;
+}
+
+.user-dropdown .el-dropdown-menu__item:hover,
+.user-dropdown .el-dropdown-menu__item:focus,
+.user-dropdown .el-dropdown-menu__item:focus-visible,
+.user-dropdown .el-dropdown-menu__item:focus-within {
+  background-color: #f0f5ff !important;
+  color: #3761ff !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.user-dropdown .el-dropdown-menu__item--divided {
+  border-top: 1px solid #f0f0f0 !important;
+  margin-top: 4px !important;
+}
+
+/* 危险项（退出登录） */
+.user-dropdown .danger-item {
+  color: #f56c6c !important;
+  transition: color 0.15s ease !important;
+}
+
+.user-dropdown .el-dropdown-menu__item:has(.danger-item):hover,
+.user-dropdown .el-dropdown-menu__item:has(.danger-item):focus,
+.user-dropdown .el-dropdown-menu__item:has(.danger-item):focus-visible {
+  background-color: #fef0f0 !important;
+}
+
+.user-dropdown .el-dropdown-menu__item:has(.danger-item):hover .danger-item,
+.user-dropdown .el-dropdown-menu__item:has(.danger-item):focus .danger-item,
+.user-dropdown .el-dropdown-menu__item:has(.danger-item):focus-visible .danger-item {
+  color: #f56c6c !important;
+}
+
+/* 修复 popper 箭头为白色 */
+.user-dropdown .el-popper__arrow::before,
+.user-dropdown .el-popper.is-light > .el-popper__arrow::before {
+  background-color: #ffffff !important;
+  border-color: #e8e8e8 !important;
+}
+
+/* 去除 el-dropdown 触发器点击时的 focus 边框 */
+.user-dropdown-trigger:focus,
+.user-dropdown-trigger:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 </style>

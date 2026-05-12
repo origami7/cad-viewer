@@ -391,6 +391,10 @@ const focusVerifyCodeInput = () => {
   background-color: #f8fafc;
 }
 
+.custom-input :deep(.el-input__inner) {
+  color: #1f2937;
+}
+
 .custom-input :deep(.el-input__wrapper:hover) {
   border-color: #3761ff;
 }
