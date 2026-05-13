@@ -123,6 +123,7 @@ import { ElMessage } from 'element-plus'
 import { ref, watch } from 'vue'
 
 import { dwg2dxf, type Dwg2dxfResult } from '@/api/dwg'
+import { authToken } from '@/store'
 
 const props = defineProps<{
   visible: boolean
@@ -173,7 +174,7 @@ const handleConfirm = async () => {
   let dwgResult: Dwg2dxfResult | undefined
 
   try {
-    dwgResult = await dwg2dxf(selectedFile.value)
+    dwgResult = await dwg2dxf(selectedFile.value, authToken.value || '')
     emit('confirm', selectedFile.value, dwgResult)
     emit('update:visible', false)
   } catch (err) {

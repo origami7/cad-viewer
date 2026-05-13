@@ -16,12 +16,13 @@ export interface Dwg2dxfResult {
   fileType: string
 }
 
-export async function dwg2dxf(file: File): Promise<Dwg2dxfResult> {
+export async function dwg2dxf(file: File, token: string): Promise<Dwg2dxfResult> {
   const formData = new FormData()
   formData.append('file', file)
 
-  const response = await fetch(`${BASE_URL}/oss/dwg2dxf`, {
+  const response = await fetch(`${BASE_URL}/project/dwg2dxf`, {
     method: 'POST',
+    headers: { mtoken: token },
     body: formData,
   })
 
