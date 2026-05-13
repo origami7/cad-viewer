@@ -1,4 +1,4 @@
-const BASE_URL = '/api'
+const BASE_URL = '/oss'
 
 export interface Dwg2dxfResponse {
   code: number
