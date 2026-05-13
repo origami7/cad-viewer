@@ -122,8 +122,7 @@
 import { ElMessage } from 'element-plus'
 import { ref, watch } from 'vue'
 
-import { dwg2dxf, type Dwg2dxfResult } from '@/api/dwg'
-import { authToken } from '@/store'
+import { uploadDwgToOss } from '@/api/dwg'
 
 const props = defineProps<{
   visible: boolean
@@ -131,7 +130,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
-  confirm: [file: File | null, dwgResult?: Dwg2dxfResult]
+  confirm: [file: File | null, ossUrl?: string]
 }>()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -171,11 +170,11 @@ const handleConfirm = async () => {
   if (!selectedFile.value) return
 
   uploading.value = true
-  let dwgResult: Dwg2dxfResult | undefined
+  let ossUrl: string | undefined
 
   try {
-    dwgResult = await dwg2dxf(selectedFile.value, authToken.value || '')
-    emit('confirm', selectedFile.value, dwgResult)
+    ossUrl = await uploadDwgToOss(selectedFile.value)
+    emit('confirm', selectedFile.value, ossUrl)
     emit('update:visible', false)
   } catch (err) {
     const msg = err instanceof Error ? err.message : '文件转换失败'
