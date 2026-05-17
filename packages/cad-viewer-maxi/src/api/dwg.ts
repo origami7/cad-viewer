@@ -1,4 +1,11 @@
+import { authToken } from '../store'
+
 const BASE_URL = '/api'
+
+function authHeaders(): Record<string, string> {
+  const token = authToken.value || localStorage.getItem('auth_token')
+  return token ? { mtoken: token } : {}
+}
 
 // ─── OSS Policy ──────────────────────────────────────────────────────────────
 
@@ -11,24 +18,19 @@ export interface OssPolicy {
   expire: number
 }
 
-export interface OssPolicyResponse {
-  code: number
-  msg: string
-  data: OssPolicy | null
-}
-
 export async function getOssPolicy(): Promise<OssPolicy> {
   const response = await fetch(`${BASE_URL}/oss/policy`, {
     method: 'GET',
+    headers: authHeaders(),
   })
   if (!response.ok) {
     throw new Error(`网络错误: ${response.status}`)
   }
-  const result: OssPolicyResponse = await response.json()
-  if (result.code !== 200 || !result.data) {
-    throw new Error(result.msg || '获取上传凭证失败')
+  const result = await response.json() as OssPolicy
+  if (!result.accessKeyId || !result.policy || !result.signature || !result.host) {
+    throw new Error('获取上传凭证失败：响应格式异常')
   }
-  return result.data
+  return result
 }
 
 // ─── Direct OSS Upload ───────────────────────────────────────────────────────
@@ -54,6 +56,12 @@ export async function uploadFileToOss(
 
   if (!response.ok) {
     throw new Error(`OSS 上传失败: ${response.status}`)
+  }
+
+  const text = await response.text()
+  if (text && text.includes('<Error>')) {
+    const msgMatch = text.match(/<Message>(.*?)<\/Message>/)
+    throw new Error(msgMatch ? `OSS 上传失败: ${msgMatch[1]}` : 'OSS 上传失败')
   }
 
   return `${host}/${key}`
