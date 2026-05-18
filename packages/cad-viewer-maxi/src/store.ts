@@ -18,6 +18,7 @@ export const store = reactive<{
 export const isLoggedIn = ref(false)
 export const authToken = ref('')
 export const user = reactive({
+  id: 0,
   nickname: 'MOMO',
   email: '',
   avatar: 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
@@ -42,6 +43,7 @@ export function login(emailAddr: string, nickname = 'MOMO', token = '') {
 export function logout() {
   isLoggedIn.value = false
   authToken.value = ''
+  user.id = 0
   user.nickname = 'MOMO'
   user.email = ''
   store.selectedFile = null
@@ -69,6 +71,7 @@ export async function fetchCurrentUser() {
   try {
     const res = await getUserInfo(token)
     if (res.code === 200 && res.data) {
+      user.id = res.data.id
       user.nickname = res.data.userName
       user.email = res.data.email
     } else {

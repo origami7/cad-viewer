@@ -58,7 +58,10 @@
             <el-tab-pane label="BIM模型" name="bim" />
           </el-tabs>
 
-          <div class="history-list">
+          <div
+            class="history-list"
+            @scroll="handleHistoryScroll"
+          >
             <div
               v-for="(item, index) in historyItems"
               :key="index"
@@ -66,11 +69,15 @@
             >
               <span class="history-title">{{ item.title }}</span>
               <el-icon
+                v-if="activeHistoryTab !== 'project'"
                 :class="['history-star', { starred: item.starred }]"
                 @click.stop="toggleStar(index)"
               >
                 <Star />
               </el-icon>
+            </div>
+            <div v-if="projectLoading" class="history-loading">
+              加载中...
             </div>
           </div>
         </template>
@@ -138,8 +145,9 @@ import {
   Star,
   User
 } from '@element-plus/icons-vue'
-import { computed, markRaw,ref } from 'vue'
+import { computed, markRaw, onMounted, ref, watch } from 'vue'
 
+import { getProjectList, type ProjectRecord } from '@/api/project'
 import { isLoggedIn, logout, user } from '@/store'
 
 const props = defineProps<{
@@ -160,6 +168,53 @@ const toggleCollapse = () => {
 
 // 当前激活的历史标签页
 const activeHistoryTab = ref('project')
+
+// 项目列表分页
+const projectRecords = ref<ProjectRecord[]>([])
+const projectLoading = ref(false)
+const projectHasMore = ref(true)
+const projectPage = ref(1)
+const projectPageSize = 5
+
+async function loadProjectList() {
+  if (!user.id) return
+  if (projectLoading.value || !projectHasMore.value) return
+  projectLoading.value = true
+  try {
+    const data = await getProjectList({
+      pageNum: projectPage.value,
+      pageSize: projectPageSize,
+      userId: user.id,
+    })
+    if (!data) return
+    if (projectPage.value === 1) {
+      projectRecords.value = data.records
+    } else {
+      projectRecords.value.push(...data.records)
+    }
+    projectHasMore.value = projectRecords.value.length < data.total
+    projectPage.value++
+  } catch {
+    // ignore
+  } finally {
+    projectLoading.value = false
+  }
+}
+
+onMounted(() => {
+  if (isLoggedIn.value) {
+    projectPage.value = 1
+    projectRecords.value = []
+    projectHasMore.value = true
+  }
+})
+
+// 等 userId 获取到后再加载项目列表
+watch(() => user.id, (id) => {
+  if (id && isLoggedIn.value) {
+    loadProjectList()
+  }
+})
 
 // 导航菜单项
 const navItems = ref([
@@ -195,28 +250,54 @@ const handleUserCommand = (command: string) => {
   }
 }
 
-// 所有历史记录数据
-const allHistoryItems = ref([
-  { type: 'project', title: '苏州吴江区XX项目消防工程算量...', starred: false },
-  { type: 'project', title: '上海浦东XX商业综合体消防工程...', starred: true },
-  { type: 'project', title: '北京朝阳区XX小区消防工程算量...', starred: false },
-  { type: 'qa', title: '消防喷淋系统设计规范有哪些？', starred: true },
-  { type: 'qa', title: '消火栓间距如何计算？', starred: false },
-  { type: 'qa', title: '火灾自动报警系统布线要求', starred: false },
-  { type: 'bim', title: '深圳南山区XX写字楼BIM模型', starred: false },
-  { type: 'bim', title: '广州天河区XX购物中心BIM...', starred: true },
-  { type: 'bim', title: '杭州西湖区XX酒店BIM模型...', starred: false }
+// QA 和 BIM 仍用 mock 数据
+const qaHistoryItems = ref([
+  { title: '消防喷淋系统设计规范有哪些？', starred: true },
+  { title: '消火栓间距如何计算？', starred: false },
+  { title: '火灾自动报警系统布线要求', starred: false }
+])
+
+const bimHistoryItems = ref([
+  { title: '深圳南山区XX写字楼BIM模型', starred: false },
+  { title: '广州天河区XX购物中心BIM...', starred: true },
+  { title: '杭州西湖区XX酒店BIM模型...', starred: false }
 ])
 
 // 根据当前 Tab 过滤历史记录
 const historyItems = computed(() => {
   if (!isLoggedIn.value) return []
-  return allHistoryItems.value.filter(item => item.type === activeHistoryTab.value)
+  if (activeHistoryTab.value === 'project') {
+    return projectRecords.value.map((r) => ({ title: r.projectName, starred: false }))
+  }
+  if (activeHistoryTab.value === 'qa') return qaHistoryItems.value
+  return bimHistoryItems.value
 })
 
-// 收藏切换
+// 收藏切换（仅 QA/BIM 有收藏，project 暂时不做）
 const toggleStar = (index: number) => {
-  historyItems.value[index].starred = !historyItems.value[index].starred
+  if (activeHistoryTab.value === 'qa') {
+    qaHistoryItems.value[index].starred = !qaHistoryItems.value[index].starred
+  } else if (activeHistoryTab.value === 'bim') {
+    bimHistoryItems.value[index].starred = !bimHistoryItems.value[index].starred
+  }
+}
+
+// 切换 tab 时重置 project 页码
+watch(activeHistoryTab, (tab) => {
+  if (tab === 'project') {
+    projectPage.value = 1
+    projectRecords.value = []
+    projectHasMore.value = true
+    loadProjectList()
+  }
+})
+
+function handleHistoryScroll(e: Event) {
+  const el = e.target as HTMLElement
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+  if (nearBottom && activeHistoryTab.value === 'project') {
+    loadProjectList()
+  }
 }
 </script>
 
@@ -475,6 +556,13 @@ const toggleStar = (index: number) => {
 .history-star:hover,
 .history-star.starred {
   color: #ffb800;
+}
+
+.history-loading {
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+  color: #94a3b8;
 }
 
 /* 底部浮动模块 */

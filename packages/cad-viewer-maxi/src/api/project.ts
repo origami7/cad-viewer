@@ -67,3 +67,62 @@ export async function createProject(
 
   return result.data.projectId
 }
+
+// ─── Project List ────────────────────────────────────────────────────────────
+
+export interface ProjectRecord {
+  id: number
+  buzTaskId: string
+  agentTaskId: number
+  userId: number
+  projectName: string
+  originPicIds: string
+  floorAboveNum: string
+  mainBill: string
+  otherBill: string
+  dwg2dxfUrl: string
+  ifcUrl: string
+  bimUrl: string
+}
+
+export interface ProjectListResponse {
+  code: number
+  msg: string
+  data: {
+    records: ProjectRecord[]
+    total: number
+    size: number
+    current: number
+    pages: number
+  } | null
+}
+
+export interface ProjectListParams {
+  pageNum: number
+  pageSize: number
+  userId?: number
+}
+
+export async function getProjectList(
+  params: ProjectListParams,
+): Promise<ProjectListResponse['data']> {
+  const response = await fetch(`${BASE_URL}/project/list`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(params),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: ProjectListResponse = await response.json()
+  if (result.code !== 200) {
+    throw new Error(result.msg || '获取项目列表失败')
+  }
+
+  return result.data
+}
