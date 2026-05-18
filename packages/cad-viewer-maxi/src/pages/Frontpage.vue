@@ -8,7 +8,7 @@
 
         <ChatInputArea
           v-model="inputText"
-          :selected-file="selectedFile"
+          :selected-file="selectedFile?.file ?? null"
           :display-project-types="displayProjectTypes"
           @upload="handleUploadClick"
           @send="handleSend"
@@ -38,7 +38,7 @@ import WelcomeSection from '@/components/front-page/WelcomeSection.vue'
 import ChatInputArea from '@/components/front-page/ChatInputArea.vue'
 import UploadGuideModal from '@/components/front-page/Modals/UploadGuideModal.vue'
 import UploadInstructionsModal from '@/components/front-page/Modals/UploadInstructionsModal.vue'
-
+import { store } from '@/store'
 import { useUploadFlow } from '@/composables/front-page/useUploadFlow'
 
 const emit = defineEmits<{
@@ -47,7 +47,7 @@ const emit = defineEmits<{
 }>()
 
 const inputText = ref('')
-const selectedFile = ref<File | null>(null)
+const selectedFile = ref<{ file: File; ossUrl: string } | null>(null)
 
 const {
   guideDialogVisible,
@@ -63,17 +63,18 @@ function handleUploadClick() {
   openGuideDialog()
 }
 
-function handleSend(text: string, file: File | null) {
-  selectedFile.value = file
-  inputText.value = text
-  emit('file-submit', selectedFile.value, inputText.value, projectConfig)
+function handleSend(_text: string, _file: File | null) {
+  if (!selectedFile.value) return
+  emit('file-submit', selectedFile.value.file, inputText.value, projectConfig)
   inputText.value = ''
   selectedFile.value = null
+  store.ossUrl = null
 }
 
-function handleInstructionsDialogConfirm(file: File | null, _dwgResult?: unknown) {
-  if (file) {
-    selectedFile.value = file
+function handleInstructionsDialogConfirm(file: File | null, ossUrl?: string) {
+  if (file && ossUrl) {
+    selectedFile.value = { file, ossUrl }
+    store.ossUrl = ossUrl
     const typeText = displayProjectTypes.value.replace(/专业$/, '')
     inputText.value = `请帮我进行${typeText}算量`
     ElMessage.success('文件已选择，请填写需求后发送')

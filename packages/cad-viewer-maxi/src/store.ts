@@ -4,9 +4,15 @@ import { getUserInfo } from './api/user'
 export const store = reactive<{
   selectedFile: File | null
   inputText: string
+  uploadingOss: boolean
+  uploadError: string | null
+  ossUrl: string | null
 }>({
   selectedFile: null,
-  inputText: ''
+  inputText: '',
+  uploadingOss: false,
+  uploadError: null,
+  ossUrl: null
 })
 
 export const isLoggedIn = ref(false)
@@ -40,6 +46,9 @@ export function logout() {
   user.email = ''
   store.selectedFile = null
   store.inputText = ''
+  store.uploadingOss = false
+  store.uploadError = null
+  store.ossUrl = null
   persistToken('')
 }
 

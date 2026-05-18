@@ -43,6 +43,7 @@ import { useRoute } from 'vue-router'
 
 import Mainsidebar from './components/front-page/Mainsidebar.vue'
 import LoginModal from './components/front-page/Modals/LoginModal.vue'
+import { createProject } from './api/project'
 import { initializeLocale } from './locale'
 import Drawingpage from './pages/Drawingpage.vue'
 import Frontpage from './pages/Frontpage.vue'
@@ -72,9 +73,14 @@ const handleLogin = () => {
 }
 
 const handleFileSubmit = (file: File | null, text: string) => {
-  if (file) {
-    store.selectedFile = file
-    store.inputText = text
+  if (!file) return
+  store.inputText = text
+  store.selectedFile = file
+
+  if (store.ossUrl) {
+    createProject(file.name, store.ossUrl).catch((err) => {
+      store.uploadError = err instanceof Error ? err.message : '创建项目失败'
+    })
   }
 }
 
