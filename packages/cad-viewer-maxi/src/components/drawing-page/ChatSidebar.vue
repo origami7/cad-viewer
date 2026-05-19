@@ -323,6 +323,7 @@ const getStepIcon = (status: string) => {
   width: 100%;
   padding: 12px 16px 16px;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .file-tag-wrapper {
@@ -387,7 +388,6 @@ const getStepIcon = (status: string) => {
   border-radius: 12px;
   padding: 16px;
   border: 1px solid #e8e8e8;
-  margin-right: 32px;
 }
 
 .chat-input :deep(.el-textarea) {
