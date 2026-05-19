@@ -191,9 +191,9 @@ const getStepIcon = (status: string) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 20px 16px;
   border-bottom: 1px solid #f0f0f0;
-  height: 56px;
+  height: 32px;
   flex-shrink: 0;
 }
 
@@ -206,7 +206,7 @@ const getStepIcon = (status: string) => {
 }
 
 .collapse-btn:hover {
-  color: #1890ff;
+  color: #3761ff;
 }
 
 /* 中间对话与进度区域 */
@@ -215,6 +215,7 @@ const getStepIcon = (status: string) => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-height: 0;
 }
 
 .chat-messages {
@@ -239,11 +240,11 @@ const getStepIcon = (status: string) => {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  background-color: #f0f7ff;
-  border: 1px solid #d9ecff;
-  border-radius: 6px;
+  background-color: #f0f5ff;
+  border: 1px solid #d9e4ff;
+  border-radius: 8px;
   font-size: 13px;
-  color: #1890ff;
+  color: #3761ff;
 }
 
 .file-tag .el-icon {
@@ -253,9 +254,9 @@ const getStepIcon = (status: string) => {
 .message-bubble.user-bubble {
   max-width: 85%;
   padding: 12px 16px;
-  background-color: #1890ff;
+  background-color: #3761ff;
   color: #ffffff;
-  border-radius: 16px 16px 4px 16px;
+  border-radius: 12px 12px 4px 12px;
   font-size: 14px;
   line-height: 1.6;
   word-break: break-word;
@@ -306,7 +307,7 @@ const getStepIcon = (status: string) => {
 
 .step-percentage {
   font-size: 12px;
-  color: #1890ff;
+  color: #3761ff;
   font-weight: 500;
 }
 
@@ -320,6 +321,8 @@ const getStepIcon = (status: string) => {
 /* 底部输入框 */
 .input-section {
   width: 100%;
+  padding: 12px 16px 16px;
+  flex-shrink: 0;
 }
 
 .file-tag-wrapper {
@@ -345,7 +348,7 @@ const getStepIcon = (status: string) => {
 }
 
 .file-icon {
-  color: #1890ff;
+  color: #3761ff;
   flex-shrink: 0;
 }
 
@@ -381,9 +384,10 @@ const getStepIcon = (status: string) => {
 
 .chat-input-wrapper {
   background-color: #ffffff;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e8e8e8;
+  margin-right: 32px;
 }
 
 .chat-input :deep(.el-textarea) {
@@ -424,20 +428,17 @@ const getStepIcon = (status: string) => {
 
 .upload-btn:hover {
   color: #3761ff;
-  background: #f0f7ff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(55, 97, 255, 0.15);
+  background: #f0f5ff;
 }
 
 .upload-btn:active {
   transform: translateY(0);
-  box-shadow: 0 2px 6px rgba(55, 97, 255, 0.1);
 }
 
 .send-btn {
   padding: 10px 24px;
   font-size: 15px;
-  border-radius: 20px;
+  border-radius: 12px;
   background: #3761ff;
   transition: all 0.2s ease;
 }

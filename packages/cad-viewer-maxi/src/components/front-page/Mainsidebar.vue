@@ -369,7 +369,7 @@ function handleHistoryScroll(e: Event) {
 }
 
 .collapse-icon:hover {
-  color: #1890ff;
+  color: #3761ff;
 }
 
 /* 新建按钮 */
@@ -509,7 +509,7 @@ function handleHistoryScroll(e: Event) {
 }
 
 .history-tabs :deep(.el-tabs__item.is-active) {
-  color: #1890ff;
+  color: #3761ff;
 }
 
 .history-tabs :deep(.el-tabs__active-bar) {
@@ -594,7 +594,7 @@ function handleHistoryScroll(e: Event) {
 }
 
 .recharge-count {
-  color: #1890ff;
+  color: #3761ff;
   font-weight: 600;
 }
 
@@ -705,8 +705,8 @@ function handleHistoryScroll(e: Event) {
 
 .floating-expand-btn:hover {
   background-color: #f0f5ff;
-  color: #1890ff;
-  box-shadow: 2px 0 12px rgba(24, 144, 255, 0.2);
+  color: #3761ff;
+  box-shadow: 2px 0 12px rgba(55, 97, 255, 0.2);
 }
 
 .floating-expand-btn:active {
