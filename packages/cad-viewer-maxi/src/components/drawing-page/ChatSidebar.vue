@@ -483,8 +483,8 @@ defineExpose({ updateProgress })
 }
 
 .progress-container {
-  max-width: 90%;
-  padding: 12px;
+  max-width: 100%;
+  padding: 10px 8px;
   background-color: #fafafa;
   border-radius: 12px;
 }
@@ -511,9 +511,9 @@ defineExpose({ updateProgress })
 
 .overview-header {
   display: grid;
-  grid-template-columns: 1fr 120px 130px;
-  gap: 8px;
-  padding: 8px 12px;
+  grid-template-columns: 1fr 72px 88px;
+  gap: 4px;
+  padding: 6px 8px;
   background: linear-gradient(135deg, #e8f1ff 0%, #dbeafe 100%);
   border-bottom: 1px solid #d0e4ff;
 }
@@ -527,12 +527,13 @@ defineExpose({ updateProgress })
 
 .overview-row {
   display: grid;
-  grid-template-columns: 1fr 120px 130px;
-  gap: 8px;
+  grid-template-columns: 1fr 72px 88px;
+  gap: 4px;
   align-items: center;
-  padding: 8px 12px;
+  padding: 6px 8px;
   border-bottom: 1px solid #f0f0f0;
   transition: background 0.2s;
+  overflow: hidden;
 }
 
 .overview-row:last-of-type {
@@ -595,14 +596,20 @@ defineExpose({ updateProgress })
 }
 
 .cell-name {
-  font-size: 13px;
+  font-size: 12px;
   color: #333;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .overview-cell--eta {
-  font-size: 12px;
+  font-size: 11px;
   color: #666;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
 }
 
 .overview-cell--progress {
@@ -614,10 +621,10 @@ defineExpose({ updateProgress })
 }
 
 .row-pct {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: #3761ff;
-  width: 36px;
+  width: 32px;
   text-align: right;
   flex-shrink: 0;
 }
