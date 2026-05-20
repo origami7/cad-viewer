@@ -18,7 +18,11 @@
 
         <!-- CAD 查看页 -->
         <div v-else key="drawingpage" class="drawing-container">
-          <Drawingpage :file="store.selectedFile" @back="handleBack" />
+          <Drawingpage
+            :file="store.selectedFile"
+            @back="handleBack"
+            @update:input-text="store.inputText = $event"
+          />
         </div>
       </transition>
 
@@ -33,7 +37,11 @@
           <Frontpage @file-submit="handleFileSubmit" @login-required="handleLoginRequired" />
         </div>
         <div v-else class="drawing-container">
-          <Drawingpage :file="store.selectedFile" @back="handleBack" />
+          <Drawingpage
+            :file="store.selectedFile"
+            @back="handleBack"
+            @update:input-text="store.inputText = $event"
+          />
         </div>
       </template>
     </div>

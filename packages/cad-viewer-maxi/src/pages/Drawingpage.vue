@@ -62,6 +62,7 @@ import { store } from '../store'
 // Props & Emits
 const emit = defineEmits<{
   (e: 'back'): void
+  (e: 'update:inputText', value: string): void
 }>()
 
 // State
@@ -210,10 +211,10 @@ function seedProgress() {
 // 进入页面时从 store 同步 inputText
 const initializeFromStore = () => {
   if (store.inputText && store.projectId !== null) {
-    inputText.value = store.inputText
     messages.value.push({ text: store.inputText })
     seedProgress()
     startPolling(store.projectId)
+    // 清空 store 不再需要重新写回 inputText，input 保持空状态
     store.inputText = ''
   }
 }
@@ -256,7 +257,7 @@ const handleRemoveFile = () => {
   }
 }
 
-const handleSend = () => {
+function handleSend() {
   if (!inputText.value.trim()) {
     ElMessage.warning('请输入算量需求')
     return
@@ -274,10 +275,10 @@ const handleSend = () => {
     startPolling(store.projectId)
   }
 
-  // Clear input
-  store.inputText = ''
+  // Clear input — must emit so the v-model binding clears the el-input
   inputText.value = ''
   inputFile.value = null
+  emit('update:inputText', '')
   if (fileInputRef.value) {
     fileInputRef.value.value = ''
   }
