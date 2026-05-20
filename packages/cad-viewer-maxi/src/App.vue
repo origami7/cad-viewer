@@ -3,18 +3,20 @@
     <!-- Official page 全屏显示 -->
     <Officialpage v-if="showOfficial" />
 
-    <!-- 左侧主导航侧边栏（固定不动） -->
-    <Mainsidebar v-else v-model:collapsed="sidebarCollapsed" @new-project="handleNewProject" @login="handleLogin" />
-
-    <!-- 右侧内容区域（切换） -->
-    <div v-if="!showOfficial" class="content-area">
+    <!-- 右侧面板（侧边栏 + 内容区域，整体切换） -->
+    <div v-if="!showOfficial" class="right-panel">
       <transition v-if="showTransition" name="page-slide" mode="out-in">
-        <!-- Upload screen when no file is selected -->
+        <!-- 上传页：侧边栏 + 上传内容 -->
         <div v-if="!store.selectedFile" key="frontpage" class="upload-screen">
+          <Mainsidebar
+            v-model:collapsed="sidebarCollapsed"
+            @new-project="handleNewProject"
+            @login="handleLogin"
+          />
           <Frontpage @file-submit="handleFileSubmit" @login-required="handleLoginRequired" />
         </div>
 
-        <!-- CAD viewer when file is selected -->
+        <!-- CAD 查看页 -->
         <div v-else key="drawingpage" class="drawing-container">
           <Drawingpage :file="store.selectedFile" @back="handleBack" />
         </div>
@@ -23,6 +25,11 @@
       <!-- 无过渡版本（首次渲染） -->
       <template v-else>
         <div v-if="!store.selectedFile" class="upload-screen">
+          <Mainsidebar
+            v-model:collapsed="sidebarCollapsed"
+            @new-project="handleNewProject"
+            @login="handleLogin"
+          />
           <Frontpage @file-submit="handleFileSubmit" @login-required="handleLoginRequired" />
         </div>
         <div v-else class="drawing-container">
@@ -138,7 +145,7 @@ const handleNewProject = () => {
   scrollbar-color: #cbd5e1 #f6f8fa;
 }
 
-.content-area {
+.right-panel {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -147,10 +154,11 @@ const handleNewProject = () => {
 
 .upload-screen {
   flex: 1;
+  display: flex;
   width: 100%;
   background-color: #f6f8fa;
   pointer-events: auto;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .drawing-container {

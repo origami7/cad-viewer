@@ -294,8 +294,8 @@ onUnmounted(() => {
 
 <style scoped>
 .drawing-page {
-  height: 100vh;
-  width: 100vw;
+  flex: 1;
+  min-width: 0;
   display: flex;
   position: relative;
   overflow: hidden;

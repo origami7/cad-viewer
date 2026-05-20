@@ -85,10 +85,11 @@ function handleInstructionsDialogConfirm(file: File | null, ossUrl?: string) {
 
 <style scoped>
 .dashboard-container {
+  flex: 1;
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100vh;
+  min-width: 0;
   background-color: #f6f8fa;
 }
 
