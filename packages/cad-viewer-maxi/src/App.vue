@@ -72,20 +72,31 @@ const handleLogin = () => {
   loginModalVisible.value = true
 }
 
-const handleFileSubmit = (file: File | null, text: string) => {
+const handleFileSubmit = async (file: File | null, text: string) => {
   if (!file) return
   store.inputText = text
-  store.selectedFile = file
 
   if (store.ossUrl) {
-    createProject(file.name, store.ossUrl).catch((err) => {
+    try {
+      const projectIdStr = await createProject(file.name, store.ossUrl)
+      // 后端 projectId 为数字字符串，统一转为 number 存储
+      store.projectId = Number(projectIdStr)
+      store.selectedFile = file
+    }
+    catch (err) {
       store.uploadError = err instanceof Error ? err.message : '创建项目失败'
-    })
+      ElMessage.error(store.uploadError)
+      // 留在上传页，不跳转
+    }
+  }
+  else {
+    store.selectedFile = file
   }
 }
 
 const handleBack = () => {
   store.selectedFile = null
+  store.projectId = null
 }
 
 const handleNewProject = () => {

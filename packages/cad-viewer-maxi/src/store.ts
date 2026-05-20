@@ -7,12 +7,14 @@ export const store = reactive<{
   uploadingOss: boolean
   uploadError: string | null
   ossUrl: string | null
+  projectId: number | null
 }>({
   selectedFile: null,
   inputText: '',
   uploadingOss: false,
   uploadError: null,
-  ossUrl: null
+  ossUrl: null,
+  projectId: null
 })
 
 export const isLoggedIn = ref(false)
@@ -51,6 +53,7 @@ export function logout() {
   store.uploadingOss = false
   store.uploadError = null
   store.ossUrl = null
+  store.projectId = null
   persistToken('')
 }
 

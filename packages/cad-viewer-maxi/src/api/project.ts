@@ -1,4 +1,5 @@
 import { authToken } from '../store'
+import type { StepStatus } from '../components/drawing-page/ChatSidebar.vue'
 
 const BASE_URL = '/api'
 
@@ -122,6 +123,67 @@ export async function getProjectList(
   const result: ProjectListResponse = await response.json()
   if (result.code !== 200) {
     throw new Error(result.msg || '获取项目列表失败')
+  }
+
+  return result.data
+}
+
+// ─── Project Details & Workflow Polling ──────────────────────────────────────
+
+export interface ProjectDetail {
+  id: number
+  projectName: string
+  taskId: number
+  userId: number
+  originPicIds: string
+  floorAboveNum: string
+  mainBill: string
+  otherBill: string
+  dwg2dxfUrl: string
+  ifcUrl: string
+  bimUrl: string
+  details: ProjectWorkflowDetail[]
+}
+
+export interface ProjectWorkflowDetail {
+  id: number
+  processId: number
+  /** node identifier, e.g. 'start' | 'drawing-pre' | 'validata' | 'drawing-division' | 'quantity-calculation' */
+  node: string
+  status: StepStatus
+  other: string | null
+  createTime: string
+}
+
+export interface ProjectDetailsResponse {
+  code: number
+  msg: string
+  data: ProjectDetail | null
+}
+
+export interface ProjectDetailsParams {
+  id: number
+}
+
+export async function getProjectDetails(id: number): Promise<ProjectDetail> {
+  const body: ProjectDetailsParams = { id }
+
+  const response = await fetch(`${BASE_URL}/project/get`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: ProjectDetailsResponse = await response.json()
+  if (result.code !== 200 || !result.data) {
+    throw new Error(result.msg || '获取项目详情失败')
   }
 
   return result.data

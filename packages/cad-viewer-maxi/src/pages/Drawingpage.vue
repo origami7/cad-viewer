@@ -2,9 +2,10 @@
   <div class="drawing-page">
     <!-- 中间对话与进度侧边栏 -->
     <ChatSidebar
+      ref="chatSidebarRef"
       :collapsed="sidebarCollapsed"
       :messages="messages"
-      :task-progress="taskProgress"
+      :calculation-progress="calculationProgress"
       :input-text="inputText"
       :input-file="inputFile"
       @back="handleBack"
@@ -47,6 +48,14 @@ import { onUnmounted, ref } from 'vue'
 
 import { AcApQuitCmd } from '../commands'
 import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
+import type {
+  CalculationProgress,
+  CalculationStep,
+  ChatMessage,
+  StepStatus,
+  SubTaskLog,
+} from '../components/drawing-page/ChatSidebar.vue'
+import { getProjectDetails } from '../api/project'
 import { initializeLocale } from '../locale'
 import { store } from '../store'
 
@@ -60,51 +69,155 @@ const selectedMode = ref<AcEdOpenMode>(AcEdOpenMode.Write)
 const sidebarCollapsed = ref(false)
 const inputFile = ref<File | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
-
-// Message types
-interface ChatMessage {
-  fileName?: string
-  text: string
-}
-
-interface ProgressStep {
-  title: string
-  status: 'completed' | 'running' | 'pending'
-  percentage?: number
-  hint?: string
-}
+const chatSidebarRef = ref<InstanceType<typeof ChatSidebar> | null>(null)
 
 // State
 const inputText = ref('')
 
-// Messages & Progress
+// Messages & Calculation Progress
 const messages = ref<ChatMessage[]>([])
-const taskProgress = ref<ProgressStep[]>([])
+const calculationProgress = ref<CalculationProgress>({ steps: [], logs: [] })
+
+// ─── 轮询状态 ─────────────────────────────────────────────────────────────
+
+const POLL_INTERVAL = 3000
+const MAX_RETRIES = 3
+
+let pollTimer: ReturnType<typeof setTimeout> | null = null
+let retryCount = 0
+let aborted = false
+
+/** 固定 6 步计划（行始终渲染，后端 detail 来了再更新状态） */
+const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
+  { id: 'drawing-pre',          name: '预处理',       timeWindow: 0, estimatedDuration: 20  },
+  { id: 'validata',             name: '图纸校验',     timeWindow: 0, estimatedDuration: 60  },
+  { id: 'drawing-division',    name: '图纸划分',     timeWindow: 0, estimatedDuration: 120 },
+  { id: 'quantity-calculation',name: '工程算量',     timeWindow: 0, estimatedDuration: 180 },
+  { id: 'attribute-infer',     name: '属性规格推理', timeWindow: 0, estimatedDuration: 120 },
+  { id: 'component-generate',  name: '其他构件生成',timeWindow: 0, estimatedDuration: 120 },
+]
+
+/** 将后端 node 值映射为前端 step id */
+const backendNodeToStepId: Record<string, string> = {
+  'start':                'drawing-pre',
+  'drawing-pre':         'drawing-pre',
+  'validata':            'validata',
+  'drawing-division':    'drawing-division',
+  'quantity-calculation': 'quantity-calculation',
+}
+
+function startPolling(projectId: number) {
+  abortPolling()
+  aborted = false
+  retryCount = 0
+  _poll(projectId)
+}
+
+function abortPolling() {
+  aborted = true
+  if (pollTimer !== null) {
+    clearTimeout(pollTimer)
+    pollTimer = null
+  }
+}
+
+async function _poll(projectId: number) {
+  if (aborted) return
+
+  try {
+    const detail = await getProjectDetails(projectId)
+    retryCount = 0
+
+    // 将 detail.details 更新到 calculationProgress
+    detail.details.forEach((d) => {
+      const stepId = backendNodeToStepId[d.node] ?? d.node
+      chatSidebarRef.value?.updateProgress(
+        stepId,
+        d.status === 'completed' ? 100 : 0,
+        parseOtherMessage(d.other),
+        d.status,
+      )
+    })
+
+    // 检查是否全部完成
+    const allDone = detail.details.every((d) => d.status === 'completed')
+    const hasFailed = detail.details.some((d) => d.status === 'failed')
+
+    if (allDone) {
+      chatSidebarRef.value?.updateProgress(
+        'component-generate',
+        100,
+        '全部阶段完成',
+        'completed',
+      )
+      ElMessage.success('工程算量全部阶段完成')
+      return
+    }
+
+    if (hasFailed) {
+      ElMessage.error('算量流程中有阶段失败，请查看详情')
+      return
+    }
+
+    // 继续轮询
+    _scheduleNext(projectId)
+  }
+  catch (err) {
+    if (retryCount < MAX_RETRIES) {
+      retryCount++
+      _scheduleNext(projectId)
+    }
+    else {
+      ElMessage.error('轮询失败次数过多，请检查网络或刷新重试')
+      abortPolling()
+    }
+  }
+}
+
+function _scheduleNext(projectId: number) {
+  if (aborted) return
+  pollTimer = setTimeout(() => _poll(projectId), POLL_INTERVAL)
+}
+
+/** 从 other 字段（JSON 字符串）中提取人类可读消息 */
+function parseOtherMessage(other: string | null): string | undefined {
+  if (!other) return undefined
+  try {
+    const obj = JSON.parse(other) as Record<string, unknown>
+    return Object.entries(obj)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(', ')
+  }
+  catch {
+    return other
+  }
+}
+
+/** 初始化 / 重置 calculationProgress 为固定 6 步 */
+function seedProgress() {
+  const steps: CalculationStep[] = STEP_DEFINITIONS.map((def) => ({
+    ...def,
+    percentage: 0,
+    status: 'pending' as StepStatus,
+  }))
+  const logs: SubTaskLog[] = [
+    { title: '任务启动成功，正在解析用户需求...',  type: 'info',    level: 0, timestamp: new Date().toISOString() },
+    { title: '已提交算量请求，等待后端处理...',    type: 'loading', level: 0, timestamp: new Date().toISOString() },
+  ]
+  calculationProgress.value = { steps, logs }
+}
 
 // 进入页面时从 store 同步 inputText
 const initializeFromStore = () => {
-  if (store.inputText) {
+  if (store.inputText && store.projectId !== null) {
     inputText.value = store.inputText
-    // 自动将对话消息同步到 ChatSidebar
-    messages.value.push({
-      text: store.inputText
-    })
-    taskProgress.value = [
-      { title: '完成任务理解', status: 'completed' },
-      { title: '完成图纸预处理', status: 'completed' },
-      { title: '图纸完整性校验中', status: 'running', percentage: 20, hint: '正在解析图纸结构...' },
-      { title: '实体识别与提取', status: 'pending' },
-      { title: '工程量计算', status: 'pending' }
-    ]
+    messages.value.push({ text: store.inputText })
+    seedProgress()
+    startPolling(store.projectId)
     store.inputText = ''
-    inputText.value = ''
   }
 }
 initializeFromStore()
-
-// Timer refs for cleanup
-let progressInterval: ReturnType<typeof setInterval> | null = null
-let progressTimeout: ReturnType<typeof setTimeout> | null = null
 
 // Initialize
 const initialize = () => {
@@ -149,20 +262,17 @@ const handleSend = () => {
     return
   }
 
-  // Add user message
   messages.value.push({
     fileName: inputFile.value?.name,
-    text: inputText.value
+    text: inputText.value,
   })
 
-  // Simulate AI progress
-  taskProgress.value = [
-    { title: '完成任务理解', status: 'completed' },
-    { title: '完成图纸预处理', status: 'completed' },
-    { title: '图纸完整性校验中', status: 'running', percentage: 20, hint: '正在解析图纸结构...' },
-    { title: '实体识别与提取', status: 'pending' },
-    { title: '工程量计算', status: 'pending' }
-  ]
+  seedProgress()
+
+  // projectId 来自 createProject，由 App.vue 存入 store
+  if (store.projectId !== null) {
+    startPolling(store.projectId)
+  }
 
   // Clear input
   store.inputText = ''
@@ -171,44 +281,6 @@ const handleSend = () => {
   if (fileInputRef.value) {
     fileInputRef.value.value = ''
   }
-
-  // Simulate progress updates
-  simulateProgress()
-}
-
-const simulateProgress = () => {
-  const steps: Array<{ title: string; status: 'completed' | 'running' | 'pending'; percentage?: number; hint?: string }> = [
-    { title: '完成任务理解', status: 'completed' },
-    { title: '完成图纸预处理', status: 'completed' },
-    { title: '图纸完整性校验中', status: 'completed', hint: '图纸完整性校验完成' },
-    { title: '实体识别与提取', status: 'running', percentage: 0, hint: '正在识别管道、阀门等实体...' }
-  ]
-
-  let stepIndex = 0
-  progressInterval = setInterval(() => {
-    if (stepIndex < steps.length) {
-      taskProgress.value = [...steps.slice(0, stepIndex + 1)]
-      stepIndex++
-    } else {
-      clearProgressInterval()
-      progressTimeout = setTimeout(() => {
-        taskProgress.value = [
-          { title: '完成任务理解', status: 'completed' },
-          { title: '完成图纸预处理', status: 'completed' },
-          { title: '图纸完整性校验中', status: 'completed', hint: '图纸完整性校验完成' },
-          { title: '实体识别与提取', status: 'completed', hint: '已识别 128 个实体' },
-          { title: '工程量计算', status: 'completed', hint: '计算完成' }
-        ]
-      }, 1000)
-    }
-  }, 2000)
-}
-
-function clearProgressInterval() {
-  if (progressInterval !== null) {
-    clearInterval(progressInterval)
-    progressInterval = null
-  }
 }
 
 const handleBack = () => {
@@ -216,11 +288,7 @@ const handleBack = () => {
 }
 
 onUnmounted(() => {
-  clearProgressInterval()
-  if (progressTimeout !== null) {
-    clearTimeout(progressTimeout)
-    progressTimeout = null
-  }
+  abortPolling()
 })
 </script>
 
