@@ -12,7 +12,6 @@
       @upload="handleUploadClick"
       @remove-file="handleRemoveFile"
       @update:input-text="inputText = $event"
-      @file-change="handleFileChange"
     />
 
     <!-- CAD Viewer -->
@@ -23,6 +22,14 @@
         :mode="selectedMode"
         @create="initialize"
         base-url="https://cdn.jsdelivr.net/gh/mlightcad/cad-data@main/"
+      />
+      <!-- 隐藏的文件上传 input -->
+      <input
+        ref="fileInputRef"
+        type="file"
+        accept=".dwg,.dxf,.pdf"
+        style="display: none"
+        @change="handleFileChange"
       />
     </div>
   </div>
@@ -51,7 +58,6 @@ const emit = defineEmits<{
 // State
 const selectedMode = ref<AcEdOpenMode>(AcEdOpenMode.Write)
 const sidebarCollapsed = ref(false)
-const inputText = ref('')
 const inputFile = ref<File | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
@@ -68,9 +74,33 @@ interface ProgressStep {
   hint?: string
 }
 
+// State
+const inputText = ref('')
+
 // Messages & Progress
 const messages = ref<ChatMessage[]>([])
 const taskProgress = ref<ProgressStep[]>([])
+
+// 进入页面时从 store 同步 inputText
+const initializeFromStore = () => {
+  if (store.inputText) {
+    inputText.value = store.inputText
+    // 自动将对话消息同步到 ChatSidebar
+    messages.value.push({
+      text: store.inputText
+    })
+    taskProgress.value = [
+      { title: '完成任务理解', status: 'completed' },
+      { title: '完成图纸预处理', status: 'completed' },
+      { title: '图纸完整性校验中', status: 'running', percentage: 20, hint: '正在解析图纸结构...' },
+      { title: '实体识别与提取', status: 'pending' },
+      { title: '工程量计算', status: 'pending' }
+    ]
+    store.inputText = ''
+    inputText.value = ''
+  }
+}
+initializeFromStore()
 
 // Timer refs for cleanup
 let progressInterval: ReturnType<typeof setInterval> | null = null
@@ -135,6 +165,7 @@ const handleSend = () => {
   ]
 
   // Clear input
+  store.inputText = ''
   inputText.value = ''
   inputFile.value = null
   if (fileInputRef.value) {

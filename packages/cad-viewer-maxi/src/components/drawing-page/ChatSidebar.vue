@@ -100,14 +100,6 @@
         </div>
       </div>
     </div>
-
-    <!-- 隐藏的文件上传 input -->
-    <input
-      type="file"
-      accept=".dwg,.dxf,.pdf"
-      style="display: none"
-      @change="emit('file-change', $event)"
-    />
   </div>
 </template>
 
@@ -141,7 +133,6 @@ const emit = defineEmits<{
   'upload': []
   'remove-file': []
   'update:inputText': [value: string]
-  'file-change': [event: Event]
 }>()
 
 // Helper functions for progress steps
