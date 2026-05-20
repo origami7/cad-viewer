@@ -52,12 +52,6 @@
 
         <!-- 登录后显示完整历史记录 -->
         <template v-else>
-          <el-tabs v-model="activeHistoryTab" class="history-tabs">
-            <el-tab-pane label="算量项目" name="project" />
-            <el-tab-pane label="知识问答" name="qa" />
-            <el-tab-pane label="BIM模型" name="bim" />
-          </el-tabs>
-
           <div
             class="history-list"
             @scroll="handleHistoryScroll"
@@ -166,8 +160,21 @@ const toggleCollapse = () => {
   emit('update:collapsed', !props.collapsed)
 }
 
-// 当前激活的历史标签页
-const activeHistoryTab = ref('project')
+// 导航菜单项（定义在前，供 activeHistoryTab 推导使用）
+const navItems = ref([
+  { title: '消防工程算量', icon: markRaw(Odometer), active: true, path: '/quantity' },
+  { title: '算量知识问答', icon: markRaw(QuestionFilled), active: false, path: '/qa' },
+  { title: 'BIM模型生成', icon: markRaw(Box), active: false, path: '/bim' }
+])
+
+// 当前历史标签页 - 由导航菜单 active 状态推导
+const activeHistoryTab = computed(() => {
+  const activeItem = navItems.value.find((item) => item.active)
+  if (!activeItem) return 'project'
+  if (activeItem.path === '/qa') return 'qa'
+  if (activeItem.path === '/bim') return 'bim'
+  return 'project'
+})
 
 // 项目列表分页
 const projectRecords = ref<ProjectRecord[]>([])
@@ -215,13 +222,6 @@ watch(() => user.id, (id) => {
     loadProjectList()
   }
 })
-
-// 导航菜单项
-const navItems = ref([
-  { title: '消防工程算量', icon: markRaw(Odometer), active: true, path: '/quantity' },
-  { title: '算量知识问答', icon: markRaw(QuestionFilled), active: false, path: '/qa' },
-  { title: 'BIM模型生成', icon: markRaw(Box), active: false, path: '/bim' }
-])
 
 // 导航点击处理
 const handleNavClick = (index: number) => {
@@ -282,15 +282,18 @@ const toggleStar = (index: number) => {
   }
 }
 
-// 切换 tab 时重置 project 页码
-watch(activeHistoryTab, (tab) => {
-  if (tab === 'project') {
-    projectPage.value = 1
-    projectRecords.value = []
-    projectHasMore.value = true
-    loadProjectList()
+// 导航切换到 project 时重置并重新加载
+watch(
+  () => navItems.value.find((item) => item.active)?.path,
+  (path) => {
+    if (path === '/quantity') {
+      projectPage.value = 1
+      projectRecords.value = []
+      projectHasMore.value = true
+      loadProjectList()
+    }
   }
-})
+)
 
 function handleHistoryScroll(e: Event) {
   const el = e.target as HTMLElement
@@ -486,34 +489,6 @@ function handleHistoryScroll(e: Event) {
   text-transform: uppercase;
   letter-spacing: 0.5px;
   flex-shrink: 0;
-}
-
-.history-tabs {
-  margin-bottom: 8px;
-  flex-shrink: 0;
-}
-
-.history-tabs :deep(.el-tabs__header) {
-  margin: 0;
-}
-
-.history-tabs :deep(.el-tabs__nav-wrap::after) {
-  display: none;
-}
-
-.history-tabs :deep(.el-tabs__item) {
-  font-size: 13px;
-  padding: 0 12px;
-  height: 32px;
-  line-height: 32px;
-}
-
-.history-tabs :deep(.el-tabs__item.is-active) {
-  color: #3761ff;
-}
-
-.history-tabs :deep(.el-tabs__active-bar) {
-  height: 2px;
 }
 
 .history-list {
