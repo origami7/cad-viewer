@@ -12,6 +12,7 @@
           :display-project-types="displayProjectTypes"
           @upload="handleUploadClick"
           @send="handleSend"
+          @remove-file="handleRemoveFile"
         />
       </div>
     </el-main>
@@ -69,6 +70,12 @@ function handleSend(_text: string, _file: File | null) {
   inputText.value = ''
   selectedFile.value = null
   store.ossUrl = null
+}
+
+function handleRemoveFile() {
+  selectedFile.value = null
+  store.ossUrl = null
+  inputText.value = ''
 }
 
 function handleInstructionsDialogConfirm(file: File | null, ossUrl?: string) {

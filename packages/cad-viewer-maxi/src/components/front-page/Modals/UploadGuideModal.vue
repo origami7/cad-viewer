@@ -58,12 +58,12 @@
               <label class="form-label">算量模式</label>
               <div class="radio-group">
                 <label class="radio-item">
-                  <input v-model="localConfig.measurementMode" type="radio" value="清单" />
-                  <span class="radio-text">清单</span>
+                  <input v-model="localConfig.measurementMode" type="radio" value="简约模式：快速出量" />
+                  <span class="radio-text">简约模式：快速出量</span>
                 </label>
                 <label class="radio-item">
-                  <input v-model="localConfig.measurementMode" type="radio" value="定额" />
-                  <span class="radio-text">定额</span>
+                  <input v-model="localConfig.measurementMode" type="radio" value="专业模式：精准出量" />
+                  <span class="radio-text">专业模式：精准出量</span>
                 </label>
               </div>
             </div>
@@ -124,7 +124,7 @@ const localConfig = reactive({
   calculationRules: '2024建设工程工程量计算规则',
   listLibrary: '江苏2013安装清单库',
   quotaLibrary: '江苏省安装工程计价表（2014）',
-  measurementMode: '清单'
+  measurementMode: '简约模式：快速出量'
 })
 
 watch(

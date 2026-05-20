@@ -19,7 +19,7 @@ export function useUploadFlow() {
     calculationRules: '2024建设工程工程量计算规则',
     listLibrary: '江苏2013安装清单库',
     quotaLibrary: '江苏省安装工程计价表（2014）',
-    measurementMode: '清单'
+    measurementMode: '简约模式：快速出量'
   })
 
   const displayProjectTypes = computed(() => {

@@ -59,10 +59,11 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   'upload': []
   'send': [text: string, file: File | null]
+  'remove-file': []
 }>()
 
 function handleRemoveFile() {
-  emit('update:modelValue', '')
+  emit('remove-file')
 }
 
 function handleSend() {
