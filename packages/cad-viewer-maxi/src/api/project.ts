@@ -188,3 +188,37 @@ export async function getProjectDetails(id: number): Promise<ProjectDetail> {
 
   return result.data
 }
+
+// ─── Project Delete ──────────────────────────────────────────────────────────
+
+export interface ProjectDeleteParams {
+  id: number
+}
+
+export interface ProjectDeleteResponse {
+  code: number
+  msg: string
+  data: null
+}
+
+export async function deleteProject(id: number): Promise<void> {
+  const body: ProjectDeleteParams = { id }
+
+  const response = await fetch(`${BASE_URL}/project/delete`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(body),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: ProjectDeleteResponse = await response.json()
+  if (result.code !== 200) {
+    throw new Error(result.msg || '删除项目失败')
+  }
+}

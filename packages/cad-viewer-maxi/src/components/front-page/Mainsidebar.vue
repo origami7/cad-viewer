@@ -62,8 +62,17 @@
               class="history-item"
             >
               <span class="history-title">{{ item.title }}</span>
+              <!-- project tab: 删除按钮 -->
               <el-icon
-                v-if="activeHistoryTab !== 'project'"
+                v-if="activeHistoryTab === 'project'"
+                class="history-delete"
+                @click.stop="handleDeleteProject(index)"
+              >
+                <Delete />
+              </el-icon>
+              <!-- qa/bim tab: 收藏按钮 -->
+              <el-icon
+                v-else
                 :class="['history-star', { starred: item.starred }]"
                 @click.stop="toggleStar(index)"
               >
@@ -130,6 +139,7 @@
 <script setup lang="ts">
 import {
   Box,
+  Delete,
   Expand,
   Fold,
   MoreFilled,
@@ -139,9 +149,10 @@ import {
   Star,
   User
 } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, markRaw, onMounted, ref, watch } from 'vue'
 
-import { getProjectList, type ProjectRecord } from '@/api/project'
+import { deleteProject, getProjectList, type ProjectRecord } from '@/api/project'
 import { isLoggedIn, logout, user } from '@/store'
 
 const props = defineProps<{
@@ -279,6 +290,42 @@ const toggleStar = (index: number) => {
     qaHistoryItems.value[index].starred = !qaHistoryItems.value[index].starred
   } else if (activeHistoryTab.value === 'bim') {
     bimHistoryItems.value[index].starred = !bimHistoryItems.value[index].starred
+  }
+}
+
+// 删除项目（仅 project tab 下有效）
+const handleDeleteProject = async (index: number) => {
+  const item = projectRecords.value[index]
+  if (!item) return
+
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除项目「${item.projectName}」吗？删除后不可恢复。`,
+      '确认删除',
+      {
+        confirmButtonText: '删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+        confirmButtonClass: 'el-button--danger',
+      }
+    )
+  }
+  catch {
+    // 用户取消，不做处理
+    return
+  }
+
+  try {
+    await deleteProject(item.id)
+    projectRecords.value.splice(index, 1)
+    ElMessage.success('删除成功')
+    // 重置分页并重新拉取列表，保持列表数据最新
+    projectPage.value = 1
+    projectHasMore.value = true
+    await loadProjectList()
+  }
+  catch (err) {
+    ElMessage.error((err as Error).message || '删除失败，请重试')
   }
 }
 
@@ -531,6 +578,18 @@ function handleHistoryScroll(e: Event) {
 .history-star:hover,
 .history-star.starred {
   color: #ffb800;
+}
+
+.history-delete {
+  font-size: 14px;
+  color: #ccc;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.2s ease;
+}
+
+.history-delete:hover {
+  color: #f56c6c;
 }
 
 .history-loading {
