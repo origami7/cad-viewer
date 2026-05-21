@@ -1,5 +1,4 @@
 import { authToken } from '../store'
-import type { StepStatus } from '../components/drawing-page/ChatSidebar.vue'
 
 const BASE_URL = '/api'
 
@@ -132,9 +131,9 @@ export async function getProjectList(
 
 export interface ProjectDetail {
   id: number
-  projectName: string
   taskId: number
   userId: number
+  projectName: string
   originPicIds: string
   floorAboveNum: string
   mainBill: string
@@ -148,9 +147,10 @@ export interface ProjectDetail {
 export interface ProjectWorkflowDetail {
   id: number
   processId: number
-  /** node identifier, e.g. 'start' | 'drawing-pre' | 'validata' | 'drawing-division' | 'quantity-calculation' */
+  /** node identifier: 'drawing-pre' | 'drawing-split' | 'component-identify' | 'inference-property' | 'other-component-complete' */
   node: string
-  status: StepStatus
+  /** status: '0'=WAIT, '1'=COMPLETE, '2'=RUNNING, '3'=FAIL (backend sends as string) */
+  status: string
   other: string | null
   createTime: string
 }

@@ -88,23 +88,43 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null
 let retryCount = 0
 let aborted = false
 
-/** 固定 6 步计划（行始终渲染，后端 detail 来了再更新状态） */
+/** Fixed 6-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
-  { id: 'drawing-pre',          name: '预处理',       timeWindow: 0, estimatedDuration: 20  },
-  { id: 'validata',             name: '图纸校验',     timeWindow: 0, estimatedDuration: 60  },
-  { id: 'drawing-division',    name: '图纸划分',     timeWindow: 0, estimatedDuration: 120 },
-  { id: 'quantity-calculation',name: '工程算量',     timeWindow: 0, estimatedDuration: 180 },
-  { id: 'attribute-infer',     name: '属性规格推理', timeWindow: 0, estimatedDuration: 120 },
-  { id: 'component-generate',  name: '其他构件生成',timeWindow: 0, estimatedDuration: 120 },
+  { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
+  { id: 'drawing-split',            name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
+  { id: 'component-identify',       name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
+  { id: 'inference-property',        name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
+  { id: 'other-component-complete', name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
+  { id: 'summarize',                name: '工程量汇总',    timeWindow: 0, estimatedDuration: 120 },
 ]
 
-/** 将后端 node 值映射为前端 step id */
+/** 后端 node 值直接映射为前端 step id（一一对应） */
 const backendNodeToStepId: Record<string, string> = {
-  'start':                'drawing-pre',
-  'drawing-pre':         'drawing-pre',
-  'validata':            'validata',
-  'drawing-division':    'drawing-division',
-  'quantity-calculation': 'quantity-calculation',
+  'drawing-pre':            'drawing-pre',
+  'drawing-split':          'drawing-split',
+  'component-identify':     'component-identify',
+  'inference-property':     'inference-property',
+  'other-component-complete': 'other-component-complete',
+}
+
+/** 将后端状态字符串转为前端 StepStatus */
+function backendStatusToStepStatus(backendStatus: string): StepStatus {
+  switch (backendStatus) {
+    case '1': return 'completed'
+    case '2': return 'running'
+    case '3': return 'failed'
+    default:  return 'pending'
+  }
+}
+
+/** 后端状态字符串转百分比 */
+function backendStatusToPercentage(backendStatus: string): number {
+  switch (backendStatus) {
+    case '1': return 100
+    case '2': return 0
+    case '3': return 0
+    default: return 0
+  }
 }
 
 function startPolling(projectId: number) {
@@ -132,26 +152,30 @@ async function _poll(projectId: number) {
     // 将 detail.details 更新到 calculationProgress
     detail.details.forEach((d) => {
       const stepId = backendNodeToStepId[d.node] ?? d.node
-      chatSidebarRef.value?.updateProgress(
-        stepId,
-        d.status === 'completed' ? 100 : 0,
-        parseOtherMessage(d.other),
-        d.status,
-      )
+      if (stepId) {
+        chatSidebarRef.value?.updateProgress(
+          stepId,
+          backendStatusToPercentage(d.status),
+          parseOtherMessage(d.other),
+          backendStatusToStepStatus(d.status),
+        )
+      }
     })
 
-    // 检查是否全部完成
-    const allDone = detail.details.every((d) => d.status === 'completed')
-    const hasFailed = detail.details.some((d) => d.status === 'failed')
+    // 检查是否全部完成（仅前5个阶段参与判断）
+    const mainSteps = ['drawing-pre', 'drawing-split', 'component-identify', 'inference-property', 'other-component-complete']
+    const allMainDone = mainSteps.every((stepId) => {
+      const found = detail.details.find((d) => backendNodeToStepId[d.node] === stepId)
+      return found ? found.status === '1' : false
+    })
+    const hasFailed = detail.details.some((d) => d.status === '3')
 
-    if (allDone) {
-      chatSidebarRef.value?.updateProgress(
-        'component-generate',
-        100,
-        '全部阶段完成',
-        'completed',
-      )
-      ElMessage.success('工程算量全部阶段完成')
+    if (allMainDone) {
+      // 全部 5 个阶段完成，等待 5s 后自动将"工程量汇总"设为完成
+      setTimeout(() => {
+        chatSidebarRef.value?.updateProgress('summarize', 100, '工程量汇总完成', 'completed')
+      }, 5000)
+      ElMessage.success('前五阶段已完成，工程量汇总稍后将自动完成')
       return
     }
 
