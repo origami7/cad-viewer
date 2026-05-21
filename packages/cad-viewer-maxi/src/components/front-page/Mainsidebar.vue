@@ -306,7 +306,7 @@ const handleDeleteProject = async (index: number) => {
         confirmButtonText: '删除',
         cancelButtonText: '取消',
         type: 'warning',
-        confirmButtonClass: 'el-button--danger',
+        confirmButtonClass: 'delete-confirm-btn',
       }
     )
   }
@@ -821,5 +821,66 @@ function handleHistoryScroll(e: Event) {
 .user-dropdown-trigger:focus-visible {
   outline: none !important;
   box-shadow: none !important;
+}
+
+/* 删除确认弹窗按钮 - 主色调一致 */
+.delete-confirm-btn {
+  background-color: #3761ff !important;
+  border-color: #3761ff !important;
+  color: #ffffff !important;
+  transition: all 0.2s ease !important;
+}
+
+.delete-confirm-btn:hover {
+  background-color: #2b4dff !important;
+  border-color: #2b4dff !important;
+  box-shadow: 0 4px 12px rgba(55, 97, 255, 0.35) !important;
+}
+
+/* 强制 MessageBox 弹窗白底，不受暗色模式影响 */
+.el-message-box {
+  background-color: #ffffff !important;
+  border: 1px solid #e8e8e8 !important;
+  border-radius: 12px !important;
+}
+
+.el-message-box .el-message-box__header {
+  background-color: #ffffff !important;
+}
+
+.el-message-box .el-message-box__content {
+  background-color: #ffffff !important;
+  color: #333333 !important;
+}
+
+.el-message-box .el-message-box__title {
+  color: #1a1a1a !important;
+}
+
+/* MessageBox 底部按钮区域 */
+.el-message-box__btns {
+  background-color: #ffffff !important;
+}
+
+/* 取消按钮 - 白色边框样式 */
+.el-message-box__btns .el-button:not(.el-button--primary):not(.el-button--danger) {
+  background-color: #ffffff !important;
+  border-color: #e8e8e8 !important;
+  color: #333333 !important;
+  box-shadow: none !important;
+}
+
+.el-message-box__btns .el-button:not(.el-button--primary):not(.el-button--danger):hover {
+  background-color: #f5f5f5 !important;
+  border-color: #d0d0d0 !important;
+  color: #3761ff !important;
+}
+
+/* 确保没有暗色模式覆盖 */
+body .el-message-box .el-button--default,
+html body .el-message-box .el-button--default {
+  background-color: #ffffff !important;
+  color: #333333 !important;
+  border-color: #e8e8e8 !important;
 }
 </style>
