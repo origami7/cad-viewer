@@ -21,7 +21,7 @@
         locale="en"
         :local-file="store.selectedFile ?? undefined"
         :mode="selectedMode"
-        @create="initialize"
+        @create="onViewerCreate"
         base-url="https://cdn.jsdelivr.net/gh/mlightcad/cad-data@main/"
       />
       <!-- 隐藏的文件上传 input -->
@@ -32,16 +32,24 @@
         style="display: none"
         @change="handleFileChange"
       />
+      <!-- 调试标注按钮 -->
+      <div class="debug-annotation-bar">
+        <el-button size="small" type="primary" @click="testAnnotations">
+          测试标注
+        </el-button>
+        <el-button size="small" type="success" @click="zoomToMarkers">
+          缩放到标注区
+        </el-button>
+        <el-button size="small" type="danger" @click="clearAnnotations">
+          清除标注
+        </el-button>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  AcApDocManager,
-  AcEdCommandStack,
-  AcEdOpenMode
-} from '@mlightcad/cad-simple-viewer'
+import { AcApDocManager, AcEdCommandStack, AcEdOpenMode } from '@mlightcad/cad-simple-viewer'
 import { MlCadViewer } from '@mlightcad/cad-viewer'
 import { ElMessage } from 'element-plus'
 import { onUnmounted, ref } from 'vue'
@@ -55,6 +63,14 @@ import type {
   StepStatus,
   SubTaskLog,
 } from '../components/drawing-page/ChatSidebar.vue'
+import {
+  createBBox,
+  clearAllBBoxes,
+  createLine,
+  clearAllLines,
+  createLocationMarker,
+  clearAllLocationMarkers,
+} from '../composables/drawing-page'
 import { getProjectDetails } from '../api/project'
 import { initializeLocale } from '../locale'
 import { store } from '../store'
@@ -245,7 +261,7 @@ const initializeFromStore = () => {
 initializeFromStore()
 
 // Initialize
-const initialize = () => {
+const onViewerCreate = () => {
   initializeLocale()
   const register = AcApDocManager.instance.commandManager
   register.addCommand(
@@ -260,7 +276,106 @@ const initialize = () => {
     'exit',
     new AcApQuitCmd()
   )
+  console.log('[DEBUG] CAD Viewer created. 点击「测试标注」按钮开始调试标注渲染。')
 }
+
+// ─── 调试标注按钮 ───────────────────────────────────────────────────────────
+const testAnnotations = () => {
+  const doc = AcApDocManager.instance.curDocument
+  if (!doc) {
+    ElMessage.warning('[DEBUG] No active document')
+    return
+  }
+
+  clearAnnotations()
+
+  const baseX = 10
+  const baseY = 10
+  const offset = 50
+
+  // 1. LocationMarkers
+  createLocationMarker({ x: baseX, y: baseY, color: '#FF0000', layerName: '$TEST_LOCATION_R' })
+  createLocationMarker({ x: baseX + offset, y: baseY, color: '#00FF00', layerName: '$TEST_LOCATION_G' })
+  createLocationMarker({ x: baseX + offset * 2, y: baseY, color: '#0000FF', layerName: '$TEST_LOCATION_B' })
+
+  // 2. Lines
+  createLine({ points: [{ x: baseX, y: baseY + offset }, { x: baseX + offset * 2, y: baseY + offset }], color: '#FF0000', layerName: '$TEST_LINE_R' })
+  createLine({ points: [{ x: baseX, y: baseY + offset * 1.5 }, { x: baseX + offset * 2, y: baseY + offset * 1.5 }], color: '#00FF00', layerName: '$TEST_LINE_G' })
+  createLine({ points: [{ x: baseX, y: baseY + offset * 2 }, { x: baseX + offset * 2, y: baseY + offset * 2 }], color: '#0000FF', layerName: '$TEST_LINE_B' })
+
+  // 3. BBox
+  createBBox({
+    points: [
+      { x: baseX + offset * 3, y: baseY },
+      { x: baseX + offset * 5, y: baseY },
+      { x: baseX + offset * 5, y: baseY + offset * 2 },
+      { x: baseX + offset * 3, y: baseY + offset * 2 }
+    ],
+    color: '#FF0000',
+    layerName: '$TEST_BBOX_R'
+  })
+  createBBox({
+    points: [
+      { x: baseX + offset * 6, y: baseY },
+      { x: baseX + offset * 8, y: baseY },
+      { x: baseX + offset * 8, y: baseY + offset * 2 },
+      { x: baseX + offset * 6, y: baseY + offset * 2 }
+    ],
+    color: '#00FF00',
+    layerName: '$TEST_BBOX_G'
+  })
+  createBBox({
+    points: [
+      { x: baseX + offset * 3, y: baseY + offset * 3 },
+      { x: baseX + offset * 5, y: baseY + offset * 3 },
+      { x: baseX + offset * 5, y: baseY + offset * 5 },
+      { x: baseX + offset * 3, y: baseY + offset * 5 }
+    ],
+    color: '#0000FF',
+    layerName: '$TEST_BBOX_B'
+  })
+
+  ElMessage.success('已创建 9 个调试标注（3 LocationMarker + 3 Line + 3 BBox）')
+}
+
+const zoomToMarkers = () => {
+  try {
+    const view = AcApDocManager.instance.curView
+    const db = AcApDocManager.instance.curDocument.database
+    if (!db) return
+
+    // 优先使用文件实际范围；若为空则用标注区域
+    if (!db.extents.isEmpty()) {
+      const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
+      if (typeof AcGeBox2d !== 'undefined') {
+        const box = new AcGeBox2d()
+        box.set({ x: db.extents.min.x, y: db.extents.min.y }, { x: db.extents.max.x, y: db.extents.max.y })
+        view.zoomTo(box, 1.2)
+        console.log('[DEBUG] zoomTo drawing extents')
+      }
+    }
+    else {
+      const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
+      if (typeof AcGeBox2d !== 'undefined') {
+        const box = new AcGeBox2d()
+        box.set({ x: 0, y: 0 }, { x: 500, y: 400 })
+        view.zoomTo(box, 1.2)
+        console.log('[DEBUG] zoomTo fixed box (0,0)-(500,400)')
+      }
+    }
+  }
+  catch (e) {
+    console.warn('[DEBUG] Auto-zoom failed:', e)
+  }
+}
+
+const clearAnnotations = () => {
+  clearAllLocationMarkers()
+  clearAllLines()
+  clearAllBBoxes()
+  console.log('[DEBUG] All test annotations cleared.')
+}
+// ─────────────────────────────────────────────────────────────────────────────
 
 // File handling
 const handleUploadClick = () => {
@@ -386,6 +501,17 @@ onUnmounted(() => {
   right: auto !important;
   max-width: none !important;
   overflow: visible !important;
+}
+
+/* 调试标注按钮 */
+.debug-annotation-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 100;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 /* 确保页脚也是绝对定位 */
