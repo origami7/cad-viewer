@@ -252,6 +252,8 @@ const emit = defineEmits<{
   'update:inputText': [value: string]
   /** emitted by `updateProgress` so the parent can keep `calculationProgress` in sync */
   'update:calculation-progress': [value: CalculationProgress]
+  /** emitted when drawing-split step completes — parent should call getCanvas */
+  'canvas-ready': []
 }>()
 
 // ─── Overview table: first 6 rows always rendered ────────────────────────────
@@ -374,6 +376,11 @@ function updateProgress(
 
   // expose to parent via a dedicated event
   emit('update:calculation-progress', { steps, logs } as CalculationProgress)
+
+  // notify parent when drawing-split completes — trigger getCanvas
+  if (stepId === 'drawing-split' && inferred === 'completed') {
+    emit('canvas-ready')
+  }
 }
 
 // ─── Expose public API to parent ─────────────────────────────────────────────

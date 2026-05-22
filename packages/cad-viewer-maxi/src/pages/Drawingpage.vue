@@ -13,6 +13,7 @@
       @upload="handleUploadClick"
       @remove-file="handleRemoveFile"
       @update:input-text="inputText = $event"
+      @canvas-ready="handleCanvasReady"
     />
 
     <!-- CAD Viewer -->
@@ -63,6 +64,7 @@ import type {
   StepStatus,
   SubTaskLog,
 } from '../components/drawing-page/ChatSidebar.vue'
+import type { CanvasDto } from '../api/project'
 import {
   createBBox,
   clearAllBBoxes,
@@ -71,7 +73,7 @@ import {
   createLocationMarker,
   clearAllLocationMarkers,
 } from '../composables/drawing-page'
-import { getProjectDetails } from '../api/project'
+import { getCanvas, getProjectDetails } from '../api/project'
 import { initializeLocale } from '../locale'
 import { store } from '../store'
 
@@ -94,6 +96,9 @@ const inputText = ref('')
 // Messages & Calculation Progress
 const messages = ref<ChatMessage[]>([])
 const calculationProgress = ref<CalculationProgress>({ steps: [], logs: [] })
+
+// Canvas list (populated after drawing-split completes)
+const canvasList = ref<CanvasDto[]>([])
 
 // ─── 轮询状态 ─────────────────────────────────────────────────────────────
 
@@ -422,6 +427,17 @@ function handleSend() {
 
 const handleBack = () => {
   emit('back')
+}
+
+async function handleCanvasReady() {
+  if (store.projectId === null) return
+  try {
+    canvasList.value = await getCanvas(store.projectId)
+    ElMessage.success(`已加载 ${canvasList.value.length} 张图纸`)
+  }
+  catch (err) {
+    ElMessage.error((err as Error).message || '获取图纸列表失败')
+  }
 }
 
 onUnmounted(() => {
