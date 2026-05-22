@@ -222,3 +222,60 @@ export async function deleteProject(id: number): Promise<void> {
     throw new Error(result.msg || '删除项目失败')
   }
 }
+
+// ─── Canvas / 图纸列表 ─────────────────────────────────────────────────────────
+
+/** 图框范围: [x1, y1, x2, y2] 左下角 → 右上角坐标 */
+export type PicFrame = [number, number, number, number]
+
+/** 定位点 */
+export interface AnchorPoint {
+  x: number
+  y: number
+}
+
+export interface CanvasDto {
+  id: string
+  projectId: number
+  /** 1=水系统, 2=电系统, 3=烟系统 */
+  subProjectName: 1 | 2 | 3
+  name: string
+  /** 1=平面图, 2=系统图, 3=设计说明 */
+  category: 1 | 2 | 3
+  subCategory: string
+  buildingName: string
+  floorName: string
+  dxfUrl: string
+  /** [x1, y1, x2, y2] 图框范围: 左下角到右上角 */
+  picFrame: PicFrame
+  anchorPoint: AnchorPoint
+}
+
+export interface GetCanvasResponse {
+  code: number
+  msg: string
+  data: CanvasDto[] | null
+}
+
+export async function getCanvas(projectId: number): Promise<CanvasDto[]> {
+  const params = new URLSearchParams({ projectId: String(projectId) })
+
+  const response = await fetch(`${BASE_URL}/project/getCanvas?${params}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...authHeaders(),
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: GetCanvasResponse = await response.json()
+  if (result.code !== 200 || !result.data) {
+    throw new Error(result.msg || '获取图纸列表失败')
+  }
+
+  return result.data
+}
