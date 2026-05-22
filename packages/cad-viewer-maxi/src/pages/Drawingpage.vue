@@ -104,14 +104,13 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null
 let retryCount = 0
 let aborted = false
 
-/** Fixed 6-step plan; rows appear even when not yet started */
+/** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
   { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
   { id: 'drawing-split',            name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
   { id: 'component-identify',       name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
-  { id: 'inference-property',        name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
+  { id: 'inference-property',       name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
   { id: 'other-component-complete', name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
-  { id: 'summarize',                name: '工程量汇总',    timeWindow: 0, estimatedDuration: 120 },
 ]
 
 /** 后端 node 值直接映射为前端 step id（一一对应） */
@@ -178,8 +177,8 @@ async function _poll(projectId: number) {
       }
     })
 
-    // 检查是否全部完成（仅前5个阶段参与判断）
-    const mainSteps = ['drawing-pre', 'drawing-split', 'component-identify', 'inference-property', 'other-component-complete']
+    // 检查是否全部完成
+    const mainSteps = STEP_DEFINITIONS.map((s) => s.id)
     const allMainDone = mainSteps.every((stepId) => {
       const found = detail.details.find((d) => backendNodeToStepId[d.node] === stepId)
       return found ? found.status === '1' : false
@@ -187,16 +186,14 @@ async function _poll(projectId: number) {
     const hasFailed = detail.details.some((d) => d.status === '3')
 
     if (allMainDone) {
-      // 全部 5 个阶段完成，等待 5s 后自动将"工程量汇总"设为完成
-      setTimeout(() => {
-        chatSidebarRef.value?.updateProgress('summarize', 100, '工程量汇总完成', 'completed')
-      }, 5000)
-      ElMessage.success('前五阶段已完成，工程量汇总稍后将自动完成')
+      ElMessage.success('算量流程已完成')
+      abortPolling()
       return
     }
 
     if (hasFailed) {
       ElMessage.error('算量流程中有阶段失败，请查看详情')
+      abortPolling()
       return
     }
 
@@ -234,7 +231,7 @@ function parseOtherMessage(other: string | null): string | undefined {
   }
 }
 
-/** 初始化 / 重置 calculationProgress 为固定 6 步 */
+/** 初始化 / 重置 calculationProgress 为固定 5 步 */
 function seedProgress() {
   const steps: CalculationStep[] = STEP_DEFINITIONS.map((def) => ({
     ...def,
