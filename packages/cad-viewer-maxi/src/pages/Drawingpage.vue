@@ -113,13 +113,8 @@ const componentData = ref<import('../api/project').ProjectComponentResponse | nu
 
 /** 根据 ProjectDetail.mainBill / ProjectRecord.otherBill JSON 构造树 */
 function buildBillTree(billJson: string): BillNode[] {
-  try {
-    const raw = JSON.parse(billJson)
-    return parseBillArray(raw)
-  }
-  catch {
-    return getMockBillTree()
-  }
+  const raw = JSON.parse(billJson)
+  return parseBillArray(raw)
 }
 
 /** 将 getComponent 接口返回的构件清单转换为 BillNode 树 */
@@ -260,112 +255,6 @@ function parseBillArray(arr: Record<string, unknown>[]): BillNode[] {
   }
 
   return roots
-}
-
-/** 演示用 Mock 树（API 返回前占位） */
-function getMockBillTree(): BillNode[] {
-  return [
-    {
-      id: 'sys-1',
-      name: '给排水系统',
-      level: 0,
-      isLeaf: false,
-      children: [
-        {
-          id: 'cat-1-1',
-          name: '管道',
-          level: 1,
-          isLeaf: false,
-          children: [
-            {
-              id: 'comp-1-1-1',
-              name: 'DN50  PPR给水管',
-              quantity: 125.6,
-              unit: 'm',
-              level: 2,
-              isLeaf: true,
-              properties: {
-                spec:     'DN50',
-                formula:  '250 + 380 + 125',
-                system:   '给排水系统',
-                material: 'PPR',
-                layer:    'PLUMBING_WATER',
-              },
-            },
-            {
-              id: 'comp-1-1-2',
-              name: 'DN25  PPR热水管',
-              quantity: 88.4,
-              unit: 'm',
-              level: 2,
-              isLeaf: true,
-              properties: {
-                spec:     'DN25',
-                formula:  '88.4',
-                system:   '给排水系统',
-                material: 'PPR',
-                layer:    'PLUMBING_HOT',
-              },
-            },
-          ],
-        },
-        {
-          id: 'cat-1-2',
-          name: '阀门',
-          level: 1,
-          isLeaf: false,
-          children: [
-            {
-              id: 'comp-1-2-1',
-              name: 'DN50  闸阀',
-              quantity: 4,
-              unit: '个',
-              level: 2,
-              isLeaf: true,
-              properties: {
-                spec:     'DN50',
-                formula:  '4',
-                system:   '给排水系统',
-                material: '铜',
-                layer:    'PLUMBING_VALVE',
-              },
-            },
-          ],
-        },
-      ],
-    },
-    {
-      id: 'sys-2',
-      name: '电气系统',
-      level: 0,
-      isLeaf: false,
-      children: [
-        {
-          id: 'cat-2-1',
-          name: '电线管',
-          level: 1,
-          isLeaf: false,
-          children: [
-            {
-              id: 'comp-2-1-1',
-              name: 'PC20  照明线路',
-              quantity: 320.5,
-              unit: 'm',
-              level: 2,
-              isLeaf: true,
-              properties: {
-                spec:     'PC20',
-                formula:  '320.5',
-                system:   '电气系统',
-                material: 'PVC',
-                layer:    'ELECTRIC_WIRE',
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ]
 }
 
 // ─── 统一消息列表（role 区分 user / ai，isProgress 标记算量消息） ───────────
@@ -927,13 +816,9 @@ async function loadBillTree() {
         )} 条工程量清单`)
       }
     }
-    else {
-      // 无真实数据时使用 Mock 树供演示
-      billTree.value = getMockBillTree()
-    }
   }
   catch {
-    billTree.value = getMockBillTree()
+    // 无数据时保持 billTree 为空
   }
 }
 
