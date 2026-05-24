@@ -251,19 +251,28 @@ export interface CanvasDto {
   anchorPoint: AnchorPoint
 }
 
+/** `getCanvas` 接口响应体 data 字段 */
+export interface ProjectCanvasResponse {
+  dwg2dxfUrl: string
+  list: CanvasDto[]
+}
+
 export interface GetCanvasResponse {
   code: number
   msg: string
-  data: CanvasDto[] | null
+  data: ProjectCanvasResponse | null
 }
 
-export async function getCanvas(projectId: number): Promise<CanvasDto[]> {
+/**
+ * 根据项目 ID 获取图纸列表。
+ * 接口: GET /project/getCanvas?projectId=<id>
+ */
+export async function getCanvas(projectId: number): Promise<ProjectCanvasResponse> {
   const params = new URLSearchParams({ projectId: String(projectId) })
 
   const response = await fetch(`${BASE_URL}/project/getCanvas?${params}`, {
-    method: 'POST',
+    method: 'GET',
     headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
       ...authHeaders(),
     },
   })

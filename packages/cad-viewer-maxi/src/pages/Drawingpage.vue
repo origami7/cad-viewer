@@ -76,7 +76,7 @@ import type {
   StepStatus,
   SubTaskLog,
 } from '../components/drawing-page/ChatSidebar.vue'
-import type { CanvasDto } from '../api/project'
+import type { CanvasDto, ProjectCanvasResponse } from '../api/project'
 import {
   createBBox,
   clearAllBBoxes,
@@ -284,6 +284,9 @@ const logs = ref<SubTaskLog[]>([])
 // Canvas list (populated after drawing-split completes)
 const canvasList = ref<CanvasDto[]>([])
 
+// DWG → DXF 转换后的文件 URL（由 getCanvas 接口返回）
+const dwg2dxfUrl = ref<string>('')
+
 // ─── 轮询状态 ─────────────────────────────────────────────────────────────
 
 const POLL_INTERVAL = 3000
@@ -359,11 +362,12 @@ function applyStepUpdate(
   const arr = [...steps.value]
   const idx = arr.findIndex((s) => s.id === stepId)
 
+  const stepDef = STEP_DEFINITIONS.find((d) => d.id === stepId)
   const entry: CalculationStep = {
     id: stepId,
-    name: stepId,
-    timeWindow: 0,
-    estimatedDuration: 20,
+    name: stepDef?.name ?? stepId,
+    timeWindow: stepDef?.timeWindow ?? 0,
+    estimatedDuration: stepDef?.estimatedDuration ?? 20,
     percentage,
     status,
     startTime: status === 'running' && idx === -1 ? Date.now() : undefined,
@@ -680,8 +684,10 @@ const handleBack = () => {
 async function handleCanvasReady() {
   if (store.projectId === null) return
   try {
-    canvasList.value = await getCanvas(store.projectId)
-    ElMessage.success(`已加载 ${canvasList.value.length} 张图纸`)
+    const result: ProjectCanvasResponse = await getCanvas(store.projectId)
+    canvasList.value = result.list
+    dwg2dxfUrl.value = result.dwg2dxfUrl ?? ''
+    ElMessage.success(`已加载 ${result.list.length} 张图纸`)
 
     // 算量流程完成后尝试加载工程量清单
     await loadBillTree()
