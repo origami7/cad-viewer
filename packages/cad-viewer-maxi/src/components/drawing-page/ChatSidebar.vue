@@ -7,27 +7,41 @@
       </el-icon>
     </div>
 
-    <!-- 中间对话与进度流区域 -->
+    <!-- 统一消息流 -->
     <div v-if="!collapsed" class="chat-content">
       <div class="chat-messages">
-        <!-- 用户消息气泡 -->
-        <div v-for="(msg, index) in messages" :key="index" class="message-item user-message">
-          <!-- 图纸文件标签 -->
-          <div v-if="msg.fileName" class="file-tag">
-            <el-icon><Document /></el-icon>
-            <span>{{ msg.fileName }}</span>
-          </div>
-          <!-- 文本气泡 -->
-          <div class="message-bubble user-bubble">
-            {{ msg.text }}
-          </div>
-        </div>
+        <div
+          v-for="(msg, index) in messages"
+          :key="index"
+          :class="['message-item', `message-item--${msg.role}`]"
+        >
 
-        <!-- AI/系统任务进度 -->
-        <div v-if="calculationProgress.steps.length > 0 || calculationProgress.logs.length > 0" class="message-item ai-message">
-          <div class="progress-container">
+          <!-- ── 用户消息 ──────────────────────────────────────────────── -->
+          <template v-if="msg.role === 'user'">
+            <div v-if="msg.fileName" class="file-tag">
+              <el-icon><Document /></el-icon>
+              <span>{{ msg.fileName }}</span>
+            </div>
+            <div class="message-bubble user-bubble">
+              {{ msg.text }}
+            </div>
+          </template>
 
-            <!-- ── 常驻总览表 ─────────────────────────────────────────────── -->
+          <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && !msg.isProgress">
+            <div class="message-bubble ai-bubble">
+              {{ msg.text }}
+            </div>
+          </template>
+
+          <!-- ── AI 进度消息 ───────────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && msg.isProgress">
+            <!-- 引导文案 -->
+            <div class="message-bubble ai-bubble">
+              {{ msg.text || '正在进行工程量计算，请稍候...' }}
+            </div>
+
+            <!-- 常驻总览表 -->
             <div class="progress-overview">
               <div class="overview-header">
                 <span class="overview-title">计量进程</span>
@@ -35,7 +49,7 @@
                 <span class="overview-title">进度</span>
               </div>
               <div
-                v-for="(row, index) in resolvedRows"
+                v-for="(row, idx) in resolvedRows"
                 :key="row.id"
                 class="overview-row"
                 :class="{
@@ -45,19 +59,13 @@
               >
                 <!-- 计量进程 -->
                 <div class="overview-cell overview-cell--name">
-                  <span
-                    v-if="row.status === 'completed'"
-                    class="cell-check"
-                  >
+                  <span v-if="row.status === 'completed'" class="cell-check">
                     <el-icon><CircleCheck /></el-icon>
                   </span>
-                  <span
-                    v-else-if="row.status === 'running'"
-                    class="cell-running-icon"
-                  >
+                  <span v-else-if="row.status === 'running'" class="cell-running-icon">
                     <el-icon class="is-loading"><Loading /></el-icon>
                   </span>
-                  <span class="cell-step-num">{{ index + 1 }}</span>
+                  <span class="cell-step-num">{{ idx + 1 }}</span>
                   <span class="cell-name">{{ row.name }}</span>
                 </div>
 
@@ -65,7 +73,9 @@
                 <div class="overview-cell overview-cell--eta">
                   <template v-if="row.status === 'completed'">已完成</template>
                   <template v-else-if="row.status === 'running'">
-                    {{ row.percentage < 100 ? `预计 ${Math.ceil((100 - row.percentage) / 100 * row.estimatedDuration)}s` : '即将完成' }}
+                    {{ row.percentage < 100
+                      ? `预计 ${Math.ceil((100 - row.percentage) / 100 * row.estimatedDuration)}s`
+                      : '即将完成' }}
                   </template>
                   <template v-else>—</template>
                 </div>
@@ -104,42 +114,39 @@
               </div>
             </div>
 
-            <!-- ── 动态日志流 ────────────────────────────────────────────── -->
-            <div v-if="calculationProgress.logs.length > 0" class="log-stream">
+            <!-- 实时日志流 -->
+            <div v-if="logs.length > 0" class="log-stream">
               <div class="log-stream-header">
                 <el-icon class="is-loading log-header-icon"><Loading /></el-icon>
                 <span class="log-header-label">实时执行日志</span>
               </div>
               <div class="log-list">
                 <div
-                  v-for="(log, idx) in calculationProgress.logs"
+                  v-for="(log, idx) in logs"
                   :key="idx"
                   class="log-row"
                   :class="logRowClass(log.level)"
                 >
-                  <!-- success: green check -->
                   <el-icon
                     v-if="log.type === 'success'"
                     class="log-icon log-icon--success"
                   >
                     <CircleCheck />
                   </el-icon>
-                  <!-- loading: spinning ring -->
                   <el-icon
                     v-else-if="log.type === 'loading'"
                     class="log-icon log-icon--loading"
                   >
                     <Loading />
                   </el-icon>
-                  <!-- info: small dot -->
                   <span v-else class="log-dot" />
 
                   <span class="log-title">{{ log.title }}</span>
                 </div>
               </div>
             </div>
+          </template>
 
-          </div>
         </div>
       </div>
 
@@ -147,16 +154,16 @@
       <div class="input-section">
         <div class="chat-input-wrapper">
           <!-- 已选择文件的标签 -->
-          <div v-if="inputFile" class="file-tag-wrapper">
-            <div class="file-tag">
-              <div class="file-tag-left">
+          <div v-if="inputFile" class="file-tag-pill-wrapper">
+            <div class="file-tag-pill">
+              <div class="file-tag-pill-left">
                 <svg class="file-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
                   <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <span class="file-name">{{ inputFile.name }}</span>
               </div>
-              <button class="file-tag-close" @click="emit('remove-file')">
+              <button class="file-tag-pill-close" @click="emit('remove-file')">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -194,9 +201,17 @@ import { Back, CircleCheck, Document, Paperclip, Promotion, Loading } from '@ele
 
 // ─── Message types ───────────────────────────────────────────────────────────
 
+export type MessageRole = 'user' | 'ai'
+
 export interface ChatMessage {
-  fileName?: string
+  /** 消息角色：user = 用户气泡靠右，ai = AI 气泡靠左 */
+  role: MessageRole
+  /** 消息文本 */
   text: string
+  /** 附带图纸文件名（仅 user 消息可能携带） */
+  fileName?: string
+  /** 是否为算量进度消息（仅 ai 消息有效） */
+  isProgress?: boolean
 }
 
 // ─── Calculation Step types ───────────────────────────────────────────────────
@@ -228,18 +243,15 @@ export interface SubTaskLog {
   timestamp: string
 }
 
-export interface CalculationProgress {
-  steps: CalculationStep[]
-  logs: SubTaskLog[]
-}
-
 // ─── Props & Emits ───────────────────────────────────────────────────────────
 
 const props = defineProps<{
   collapsed?: boolean
   messages: ChatMessage[]
-  /** calculation steps & logs, managed by the parent; use `updateProgress` to push updates */
-  calculationProgress: CalculationProgress
+  /** 算量步骤列表（由父组件驱动更新） */
+  steps: CalculationStep[]
+  /** 实时日志列表（由父组件驱动更新） */
+  logs: SubTaskLog[]
   inputText: string
   inputFile: File | null
 }>()
@@ -250,27 +262,24 @@ const emit = defineEmits<{
   'upload': []
   'remove-file': []
   'update:inputText': [value: string]
-  /** emitted by `updateProgress` so the parent can keep `calculationProgress` in sync */
-  'update:calculation-progress': [value: CalculationProgress]
-  /** emitted when drawing-split step completes — parent should call getCanvas */
-  'canvas-ready': []
 }>()
 
-// ─── Overview table: first 6 rows always rendered ────────────────────────────
+// ─── Fixed 5-step plan ───────────────────────────────────────────────────────
 
-/** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTime'>[] = [
   { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
-  { id: 'drawing-split',            name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
-  { id: 'component-identify',      name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
+  { id: 'drawing-split',           name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
+  { id: 'component-identify',       name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
   { id: 'inference-property',      name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
   { id: 'other-component-complete',name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
 ]
 
+// ─── Overview table derived from props ───────────────────────────────────────
+
 /** Resolved rows: real data when present, fixed plan when not */
 const resolvedRows = computed(() =>
   STEP_DEFINITIONS.map((def) => {
-    const live = props.calculationProgress.steps.find((s) => s.id === def.id)
+    const live = props.steps.find((s) => s.id === def.id)
     return live ?? { ...def, percentage: 0, status: 'pending' as StepStatus }
   }),
 )
@@ -324,67 +333,6 @@ const logRowClass = (level: SubTaskLog['level']) => {
     default: return 'log-row--detail'
   }
 }
-
-// ─── Public update method (WebSocket / SSE integration point) ───────────────
-
-/**
- * Call this to push incremental updates from a WebSocket or SSE stream.
- *
- * @param stepId   - matches CalculationStep.id
- * @param percentage - 0–100
- * @param subTaskMessage - optional message appended as a level-2 log entry
- * @param status   - overrides status inference; omit to auto-detect from percentage
- */
-function updateProgress(
-  stepId: string,
-  percentage: number,
-  subTaskMessage?: string,
-  status?: StepStatus,
-) {
-  const steps = [...props.calculationProgress.steps]
-  const idx = steps.findIndex((s) => s.id === stepId)
-
-  const inferred: StepStatus =
-    status ?? (percentage >= 100 ? 'completed' : percentage > 0 ? 'running' : 'pending')
-
-  const entry: CalculationStep = {
-    id: stepId,
-    name: stepId,
-    timeWindow: 0,
-    estimatedDuration: 20,
-    percentage,
-    status: inferred,
-    startTime: inferred === 'running' && idx === -1 ? Date.now() : undefined,
-  }
-
-  if (idx >= 0) {
-    steps[idx] = entry
-  } else {
-    steps.push(entry)
-  }
-
-  const logs = [...props.calculationProgress.logs]
-
-  if (subTaskMessage) {
-    logs.push({
-      title: subTaskMessage,
-      type: percentage >= 100 ? 'success' : 'loading',
-      level: 2,
-      timestamp: new Date().toISOString(),
-    })
-  }
-
-  // expose to parent via a dedicated event
-  emit('update:calculation-progress', { steps, logs } as CalculationProgress)
-
-  // notify parent when drawing-split completes — trigger getCanvas
-  if (stepId === 'drawing-split' && inferred === 'completed') {
-    emit('canvas-ready')
-  }
-}
-
-// ─── Expose public API to parent ─────────────────────────────────────────────
-defineExpose({ updateProgress })
 </script>
 
 <style scoped>
@@ -446,14 +394,22 @@ defineExpose({ updateProgress })
   gap: 16px;
 }
 
-/* 用户消息 */
-.message-item.user-message {
+/* ── 统一消息气泡容器 ────────────────────────────────────────────────────── */
+.message-item {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
   gap: 8px;
 }
 
+.message-item--user {
+  align-items: flex-end;
+}
+
+.message-item--ai {
+  align-items: flex-start;
+}
+
+/* ── 用户气泡 ────────────────────────────────────────────────────────────── */
 .file-tag {
   display: inline-flex;
   align-items: center;
@@ -470,49 +426,43 @@ defineExpose({ updateProgress })
   font-size: 14px;
 }
 
-.message-bubble.user-bubble {
+.message-bubble {
   max-width: 85%;
   padding: 12px 16px;
-  background-color: #3761ff;
-  color: #ffffff;
-  border-radius: 12px 12px 4px 12px;
+  border-radius: 12px;
   font-size: 14px;
   line-height: 1.6;
   word-break: break-word;
 }
 
-/* AI/系统进度 */
-.message-item.ai-message {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+.user-bubble {
+  background-color: #3761ff;
+  color: #ffffff;
+  border-radius: 12px 12px 4px 12px;
 }
 
-.progress-container {
-  max-width: 100%;
-  padding: 10px 8px;
-  background-color: #fafafa;
-  border-radius: 12px;
+.ai-bubble {
+  background-color: #f0f0f0;
+  color: #1a1a1a;
+  border-radius: 12px 12px 12px 4px;
 }
 
-.progress-container :deep(.el-timeline),
-.progress-container :deep(.el-timeline-item__node),
-.progress-container :deep(.el-timeline-item__tail) {
-  display: none;
-}
-
-.progress-step {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* ── AI 进度气泡 ─────────────────────────────────────────────────────────── */
+/* 进度消息的气泡不带进度，下方的进度表才是视觉主体 */
+.message-item--ai .message-bubble.ai-bubble {
+  font-size: 13px;
+  color: #666;
+  background-color: transparent;
+  padding: 0 0 8px;
 }
 
 /* ── 常驻总览表 ──────────────────────────────────────────────────────────── */
 .progress-overview {
+  width: 100%;
   border: 1px solid #e8e8e8;
   border-radius: 10px;
   overflow: hidden;
-  margin-bottom: 12px;
+  margin-top: 4px;
 }
 
 .overview-header {
@@ -678,9 +628,11 @@ defineExpose({ updateProgress })
 
 /* ── 动态日志流 ────────────────────────────────────────────────────────────── */
 .log-stream {
+  width: 100%;
   border: 1px solid #e8e8e8;
   border-radius: 10px;
   overflow: hidden;
+  margin-top: 4px;
 }
 
 .log-stream-header {
@@ -762,7 +714,7 @@ defineExpose({ updateProgress })
   font-size: 12px;
 }
 
-/* ── 动态日志流滚动条美化 ─────────────────────────────────────────────────── */
+/* 动态日志流滚动条美化 */
 .log-list::-webkit-scrollbar {
   width: 4px;
 }
@@ -774,7 +726,7 @@ defineExpose({ updateProgress })
   border-radius: 4px;
 }
 
-/* 底部输入框 */
+/* ── 底部输入框 ──────────────────────────────────────────────────────────── */
 .input-section {
   width: 100%;
   padding: 12px 16px 16px;
@@ -782,23 +734,23 @@ defineExpose({ updateProgress })
   box-sizing: border-box;
 }
 
-.file-tag-wrapper {
+.file-tag-pill-wrapper {
   margin-bottom: 12px;
 }
 
-.file-tag {
+.file-tag-pill {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   max-width: 100%;
   height: 36px;
   padding: 0 12px 0 10px;
-  background-color: #F6F8FA;
-  border: 1px solid #E2E8F0;
+  background-color: #f6f8fa;
+  border: 1px solid #e2e8f0;
   border-radius: 9999px;
 }
 
-.file-tag-left {
+.file-tag-pill-left {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -818,7 +770,7 @@ defineExpose({ updateProgress })
   max-width: 200px;
 }
 
-.file-tag-close {
+.file-tag-pill-close {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -834,7 +786,7 @@ defineExpose({ updateProgress })
   margin-left: 8px;
 }
 
-.file-tag-close:hover {
+.file-tag-pill-close:hover {
   background-color: #f0f0f0;
   color: #666;
 }

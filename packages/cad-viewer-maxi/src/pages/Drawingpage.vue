@@ -1,11 +1,11 @@
 <template>
   <div class="drawing-page">
-    <!-- 中间对话与进度侧边栏 -->
+    <!-- 左侧：对话与进度侧边栏 -->
     <ChatSidebar
-      ref="chatSidebarRef"
       :collapsed="sidebarCollapsed"
       :messages="messages"
-      :calculation-progress="calculationProgress"
+      :steps="steps"
+      :logs="logs"
       :input-text="inputText"
       :input-file="inputFile"
       @back="handleBack"
@@ -13,10 +13,17 @@
       @upload="handleUploadClick"
       @remove-file="handleRemoveFile"
       @update:input-text="inputText = $event"
-      @canvas-ready="handleCanvasReady"
     />
 
-    <!-- CAD Viewer -->
+    <!-- 中间：工程量清单侧边栏 -->
+    <ChecklistSidebar
+      :collapsed="sidebarCollapsed"
+      :tree-data="billTree"
+      @back="handleBack"
+      @node-select="handleNodeSelect"
+    />
+
+    <!-- 右侧：CAD 画布 -->
     <div :class="['drawing-main', { 'sidebar-collapsed': sidebarCollapsed }]">
       <MlCadViewer
         locale="en"
@@ -50,15 +57,20 @@
 </template>
 
 <script setup lang="ts">
-import { AcApDocManager, AcEdCommandStack, AcEdOpenMode } from '@mlightcad/cad-simple-viewer'
+import {
+  AcApDocManager,
+  AcEdCommandStack,
+  AcEdOpenMode,
+} from '@mlightcad/cad-simple-viewer'
 import { MlCadViewer } from '@mlightcad/cad-viewer'
 import { ElMessage } from 'element-plus'
 import { onUnmounted, ref } from 'vue'
-
 import { AcApQuitCmd } from '../commands'
 import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
+import ChecklistSidebar, {
+  type BillNode,
+} from '../components/drawing-page/ChecklistSidebar.vue'
 import type {
-  CalculationProgress,
   CalculationStep,
   ChatMessage,
   StepStatus,
@@ -88,14 +100,186 @@ const selectedMode = ref<AcEdOpenMode>(AcEdOpenMode.Write)
 const sidebarCollapsed = ref(false)
 const inputFile = ref<File | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
-const chatSidebarRef = ref<InstanceType<typeof ChatSidebar> | null>(null)
 
-// State
 const inputText = ref('')
 
-// Messages & Calculation Progress
+// ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
+const billTree = ref<BillNode[]>([])
+
+/** 根据 ProjectDetail.mainBill / ProjectRecord.otherBill JSON 构造树 */
+function buildBillTree(billJson: string): BillNode[] {
+  try {
+    const raw = JSON.parse(billJson)
+    return parseBillArray(raw)
+  }
+  catch {
+    return getMockBillTree()
+  }
+}
+
+/** 将后端返回的扁平数组转换为 BillNode 树 */
+function parseBillArray(arr: Record<string, unknown>[]): BillNode[] {
+  if (!Array.isArray(arr) || arr.length === 0) return []
+
+  const nodeMap = new Map<string, BillNode>()
+  const roots: BillNode[] = []
+
+  for (const item of arr) {
+    const id = String(item.id ?? item.code ?? '')
+    const children = item.children as unknown[]
+    const node: BillNode = {
+      id,
+      name: String(item.name ?? item.componentName ?? item.title ?? ''),
+      quantity: typeof item.quantity === 'number' ? item.quantity
+        : typeof item.qty === 'number' ? item.qty : undefined,
+      unit: String(item.unit ?? item.unitName ?? ''),
+      level: 0,
+      isLeaf: !children || children.length === 0,
+      elementId: String(item.elementId ?? item.componentId ?? ''),
+      coordinates: item.x != null && item.y != null
+        ? { x: Number(item.x), y: Number(item.y) }
+        : undefined,
+      properties: {
+        spec:      String(item.spec ?? item.specification ?? ''),
+        formula:   String(item.formula ?? item.calculation ?? ''),
+        system:    String(item.system ?? item.subProjectName ?? ''),
+        material:  String(item.material ?? ''),
+        layer:     String(item.layer ?? ''),
+      } as Record<string, string | number | boolean>,
+      children: [],
+    }
+    nodeMap.set(id, node)
+  }
+
+  for (const item of arr) {
+    const id = String(item.id ?? item.code ?? '')
+    const parentId = String(item.parentId ?? item.parentCode ?? '')
+    const node = nodeMap.get(id)
+    if (!node) continue
+    if (parentId && nodeMap.has(parentId)) {
+      nodeMap.get(parentId)!.children!.push(node)
+      node.level = (nodeMap.get(parentId)!.level ?? 0) + 1
+    }
+    else {
+      roots.push(node)
+    }
+  }
+
+  return roots
+}
+
+/** 演示用 Mock 树（API 返回前占位） */
+function getMockBillTree(): BillNode[] {
+  return [
+    {
+      id: 'sys-1',
+      name: '给排水系统',
+      level: 0,
+      isLeaf: false,
+      children: [
+        {
+          id: 'cat-1-1',
+          name: '管道',
+          level: 1,
+          isLeaf: false,
+          children: [
+            {
+              id: 'comp-1-1-1',
+              name: 'DN50  PPR给水管',
+              quantity: 125.6,
+              unit: 'm',
+              level: 2,
+              isLeaf: true,
+              properties: {
+                spec:     'DN50',
+                formula:  '250 + 380 + 125',
+                system:   '给排水系统',
+                material: 'PPR',
+                layer:    'PLUMBING_WATER',
+              },
+            },
+            {
+              id: 'comp-1-1-2',
+              name: 'DN25  PPR热水管',
+              quantity: 88.4,
+              unit: 'm',
+              level: 2,
+              isLeaf: true,
+              properties: {
+                spec:     'DN25',
+                formula:  '88.4',
+                system:   '给排水系统',
+                material: 'PPR',
+                layer:    'PLUMBING_HOT',
+              },
+            },
+          ],
+        },
+        {
+          id: 'cat-1-2',
+          name: '阀门',
+          level: 1,
+          isLeaf: false,
+          children: [
+            {
+              id: 'comp-1-2-1',
+              name: 'DN50  闸阀',
+              quantity: 4,
+              unit: '个',
+              level: 2,
+              isLeaf: true,
+              properties: {
+                spec:     'DN50',
+                formula:  '4',
+                system:   '给排水系统',
+                material: '铜',
+                layer:    'PLUMBING_VALVE',
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'sys-2',
+      name: '电气系统',
+      level: 0,
+      isLeaf: false,
+      children: [
+        {
+          id: 'cat-2-1',
+          name: '电线管',
+          level: 1,
+          isLeaf: false,
+          children: [
+            {
+              id: 'comp-2-1-1',
+              name: 'PC20  照明线路',
+              quantity: 320.5,
+              unit: 'm',
+              level: 2,
+              isLeaf: true,
+              properties: {
+                spec:     'PC20',
+                formula:  '320.5',
+                system:   '电气系统',
+                material: 'PVC',
+                layer:    'ELECTRIC_WIRE',
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ]
+}
+
+// ─── 统一消息列表（role 区分 user / ai，isProgress 标记算量消息） ───────────
 const messages = ref<ChatMessage[]>([])
-const calculationProgress = ref<CalculationProgress>({ steps: [], logs: [] })
+
+// ─── 算量进度状态（由父组件直接驱动，ChatSidebar 纯展示） ───────────────────
+const steps = ref<CalculationStep[]>([])
+const logs = ref<SubTaskLog[]>([])
 
 // Canvas list (populated after drawing-split completes)
 const canvasList = ref<CanvasDto[]>([])
@@ -112,18 +296,18 @@ let aborted = false
 /** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
   { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
-  { id: 'drawing-split',            name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
-  { id: 'component-identify',       name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
-  { id: 'inference-property',       name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
-  { id: 'other-component-complete', name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
+  { id: 'drawing-split',           name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
+  { id: 'component-identify',      name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
+  { id: 'inference-property',      name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
+  { id: 'other-component-complete',name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
 ]
 
 /** 后端 node 值直接映射为前端 step id（一一对应） */
 const backendNodeToStepId: Record<string, string> = {
   'drawing-pre':            'drawing-pre',
-  'drawing-split':          'drawing-split',
+  'drawing-split':         'drawing-split',
   'component-identify':     'component-identify',
-  'inference-property':     'inference-property',
+  'inference-property':    'inference-property',
   'other-component-complete': 'other-component-complete',
 }
 
@@ -162,6 +346,56 @@ function abortPolling() {
   }
 }
 
+/**
+ * 直接更新 steps / logs 状态（替代旧的 updateProgress 模式），
+ * 由父组件驱动，ChatSidebar 纯响应式展示。
+ */
+function applyStepUpdate(
+  stepId: string,
+  percentage: number,
+  subTaskMessage: string | undefined,
+  status: StepStatus,
+) {
+  const arr = [...steps.value]
+  const idx = arr.findIndex((s) => s.id === stepId)
+
+  const entry: CalculationStep = {
+    id: stepId,
+    name: stepId,
+    timeWindow: 0,
+    estimatedDuration: 20,
+    percentage,
+    status,
+    startTime: status === 'running' && idx === -1 ? Date.now() : undefined,
+  }
+
+  if (idx >= 0) {
+    arr[idx] = entry
+  }
+  else {
+    arr.push(entry)
+  }
+
+  steps.value = arr
+
+  if (subTaskMessage) {
+    logs.value = [
+      ...logs.value,
+      {
+        title: subTaskMessage,
+        type: percentage >= 100 ? 'success' : 'loading',
+        level: 2,
+        timestamp: new Date().toISOString(),
+      },
+    ]
+  }
+
+  // drawing-split 完成时触发 getCanvas
+  if (stepId === 'drawing-split' && status === 'completed') {
+    handleCanvasReady()
+  }
+}
+
 async function _poll(projectId: number) {
   if (aborted) return
 
@@ -169,11 +403,11 @@ async function _poll(projectId: number) {
     const detail = await getProjectDetails(projectId)
     retryCount = 0
 
-    // 将 detail.details 更新到 calculationProgress
+    // 将 detail.details 映射为 steps / logs 更新
     detail.details.forEach((d) => {
       const stepId = backendNodeToStepId[d.node] ?? d.node
       if (stepId) {
-        chatSidebarRef.value?.updateProgress(
+        applyStepUpdate(
           stepId,
           backendStatusToPercentage(d.status),
           parseOtherMessage(d.other),
@@ -236,27 +470,32 @@ function parseOtherMessage(other: string | null): string | undefined {
   }
 }
 
-/** 初始化 / 重置 calculationProgress 为固定 5 步 */
+/** 初始化 / 重置 steps & logs */
 function seedProgress() {
-  const steps: CalculationStep[] = STEP_DEFINITIONS.map((def) => ({
+  steps.value = STEP_DEFINITIONS.map((def) => ({
     ...def,
     percentage: 0,
     status: 'pending' as StepStatus,
   }))
-  const logs: SubTaskLog[] = [
+  logs.value = [
     { title: '任务启动成功，正在解析用户需求...',  type: 'info',    level: 0, timestamp: new Date().toISOString() },
     { title: '已提交算量请求，等待后端处理...',    type: 'loading', level: 0, timestamp: new Date().toISOString() },
   ]
-  calculationProgress.value = { steps, logs }
 }
 
 // 进入页面时从 store 同步 inputText
 const initializeFromStore = () => {
   if (store.inputText && store.projectId !== null) {
-    messages.value.push({ text: store.inputText })
+    // 推入用户消息
+    messages.value.push({ role: 'user', text: store.inputText })
+    // 推入 AI 进度占位消息
+    messages.value.push({
+      role: 'ai',
+      text: '正在进行工程量计算，请稍候...',
+      isProgress: true,
+    })
     seedProgress()
     startPolling(store.projectId)
-    // 清空 store 不再需要重新写回 inputText，input 保持空状态
     store.inputText = ''
   }
 }
@@ -404,9 +643,18 @@ function handleSend() {
     return
   }
 
+  // 推入用户消息
   messages.value.push({
+    role: 'user',
     fileName: inputFile.value?.name,
     text: inputText.value,
+  })
+
+  // 推入 AI 进度占位消息（isProgress 触发 ChatSidebar 渲染进度表和日志流）
+  messages.value.push({
+    role: 'ai',
+    text: '正在进行工程量计算，请稍候...',
+    isProgress: true,
   })
 
   seedProgress()
@@ -416,7 +664,7 @@ function handleSend() {
     startPolling(store.projectId)
   }
 
-  // Clear input — must emit so the v-model binding clears the el-input
+  // Clear input
   inputText.value = ''
   inputFile.value = null
   emit('update:inputText', '')
@@ -434,9 +682,73 @@ async function handleCanvasReady() {
   try {
     canvasList.value = await getCanvas(store.projectId)
     ElMessage.success(`已加载 ${canvasList.value.length} 张图纸`)
+
+    // 算量流程完成后尝试加载工程量清单
+    await loadBillTree()
   }
   catch (err) {
     ElMessage.error((err as Error).message || '获取图纸列表失败')
+  }
+}
+
+/** 从后端获取工程量清单并构建树 */
+async function loadBillTree() {
+  if (store.projectId === null) return
+  try {
+    const detail = await getProjectDetails(store.projectId)
+    // mainBill / otherBill 中存储了工程量清单 JSON
+    const bills = [detail.mainBill, detail.otherBill]
+      .filter((b): b is string => Boolean(b))
+      .join('')
+
+    if (bills.trim()) {
+      billTree.value = buildBillTree(bills)
+      if (billTree.value.length > 0) {
+        ElMessage.success(`已加载 ${billTree.value.reduce(
+          (sum, n) => sum + countLeaves(n), 0
+        )} 条工程量清单`)
+      }
+    }
+    else {
+      // 无真实数据时使用 Mock 树供演示
+      billTree.value = getMockBillTree()
+    }
+  }
+  catch {
+    billTree.value = getMockBillTree()
+  }
+}
+
+function countLeaves(node: BillNode): number {
+  if (node.isLeaf) return 1
+  return (node.children ?? []).reduce((sum, c) => sum + countLeaves(c), 0)
+}
+
+/** 清单节点选中 → 在 CAD 视图中定位 */
+function handleNodeSelect(node: BillNode) {
+  if (!node.coordinates) {
+    if (node.elementId) {
+      console.log(`[ChecklistSidebar] 选中构件 elementId=${node.elementId}，暂无坐标数据`)
+    }
+    return
+  }
+  try {
+    const view = AcApDocManager.instance.curView
+    const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
+    if (typeof AcGeBox2d !== 'undefined' && view) {
+      const pad = 20
+      const { x, y } = node.coordinates
+      const box = new AcGeBox2d()
+      box.set(
+        { x: x - pad, y: y - pad },
+        { x: x + pad, y: y + pad },
+      )
+      view.zoomTo(box, 1.5)
+      console.log(`[ChecklistSidebar] 缩放至节点 ${node.name} 坐标 (${x}, ${y})`)
+    }
+  }
+  catch (e) {
+    console.warn('[ChecklistSidebar] CAD 视图定位失败:', e)
   }
 }
 

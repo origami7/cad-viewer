@@ -2,6 +2,14 @@ import { authToken } from '../store'
 
 const BASE_URL = '/api'
 
+function generateUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
 function authHeaders(): Record<string, string> {
   const token = authToken.value || localStorage.getItem('auth_token')
   return token ? { mtoken: token } : {}
@@ -71,6 +79,7 @@ export async function uploadFileToOss(
 
 export async function uploadDwgToOss(file: File): Promise<string> {
   const policy = await getOssPolicy()
-  const key = `${policy.dir}${Date.now()}_${file.name}`
+  const ext = file.name.split('.').pop() ?? ''
+  const key = `${policy.dir}${generateUUID()}${ext ? `.${ext}` : ''}`
   return uploadFileToOss(file, policy, key)
 }
