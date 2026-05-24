@@ -96,6 +96,8 @@ const handleFileSubmit = async (file: File | null, text: string) => {
       const projectIdStr = await createProject(file.name, store.ossUrl)
       // 后端 projectId 为数字字符串，统一转为 number 存储
       store.projectId = Number(projectIdStr)
+      // 项目名为文件名去掉扩展名
+      store.projectName = file.name.replace(/\.[^.]+$/, '')
       store.selectedFile = file
     }
     catch (err) {
@@ -106,12 +108,15 @@ const handleFileSubmit = async (file: File | null, text: string) => {
   }
   else {
     store.selectedFile = file
+    store.projectName = file.name.replace(/\.[^.]+$/, '')
   }
 }
 
 const handleBack = () => {
   store.selectedFile = null
   store.projectId = null
+  store.projectName = ''
+  store.ossUrl = null
 }
 
 const handleNewProject = () => {

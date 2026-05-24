@@ -508,7 +508,7 @@ function seedProgress() {
     status: 'pending' as StepStatus,
   }))
   logs.value = [
-    { title: '图纸读取成功，下一步开始进行xxx项目消防工程的计量。', type: 'loading', level: 0, timestamp: new Date().toISOString() },
+    { title: `图纸读取成功，下一步开始进行${store.projectName || '本项目'}的计量。`, type: 'loading', level: 0, timestamp: new Date().toISOString() },
   ]
   // 1s 后自动将 init log 改为 success（不覆盖后续追加的步骤日志）
   if (initLogTimer !== null) clearTimeout(initLogTimer)

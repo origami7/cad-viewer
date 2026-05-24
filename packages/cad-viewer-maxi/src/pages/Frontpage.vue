@@ -69,7 +69,6 @@ function handleSend(_text: string, _file: File | null) {
   emit('file-submit', selectedFile.value.file, inputText.value, projectConfig)
   inputText.value = ''
   selectedFile.value = null
-  store.ossUrl = null
 }
 
 function handleRemoveFile() {
