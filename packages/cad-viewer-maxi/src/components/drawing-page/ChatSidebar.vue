@@ -1,14 +1,14 @@
 <template>
-  <div :class="['chat-sidebar', { collapsed: collapsed }]">
+  <div class="chat-sidebar">
     <!-- 侧边栏顶部操作条 -->
     <div class="sidebar-header">
-      <el-icon class="collapse-btn" @click="emit('back')">
+      <el-icon class="back-btn" @click="emit('back')">
         <Back />
       </el-icon>
     </div>
 
     <!-- 统一消息流 -->
-    <div v-if="!collapsed" class="chat-content">
+    <div class="chat-content">
       <div class="chat-messages">
         <div
           v-for="(msg, index) in messages"
@@ -246,7 +246,6 @@ export interface SubTaskLog {
 // ─── Props & Emits ───────────────────────────────────────────────────────────
 
 const props = defineProps<{
-  collapsed?: boolean
   messages: ChatMessage[]
   /** 算量步骤列表（由父组件驱动更新） */
   steps: CalculationStep[]
@@ -349,10 +348,6 @@ const logRowClass = (level: SubTaskLog['level']) => {
   flex-shrink: 0;
 }
 
-.chat-sidebar.collapsed {
-  width: 56px;
-}
-
 /* 侧边栏顶部操作条 */
 .sidebar-header {
   display: flex;
@@ -364,7 +359,7 @@ const logRowClass = (level: SubTaskLog['level']) => {
   flex-shrink: 0;
 }
 
-.collapse-btn {
+.back-btn {
   font-size: 20px;
   color: #666;
   cursor: pointer;
@@ -372,7 +367,7 @@ const logRowClass = (level: SubTaskLog['level']) => {
   transition: color 0.2s;
 }
 
-.collapse-btn:hover {
+.back-btn:hover {
   color: #3761ff;
 }
 

@@ -2,13 +2,13 @@
   <div :class="['checklist-sidebar', { collapsed: collapsed }]">
     <!-- 侧边栏顶部操作条 -->
     <div class="sidebar-header">
-      <el-icon class="collapse-btn" @click="emit('back')">
-        <Back />
+      <el-icon class="toggle-sidebar-btn" :class="{ 'is-collapsed': isCollapsed }" @click="toggleCollapse">
+        <Fold />
       </el-icon>
     </div>
 
     <!-- 主内容区（折叠时隐藏） -->
-    <div v-if="!collapsed" class="checklist-content">
+    <div v-if="!isCollapsed" class="checklist-content">
 
       <!-- 搜索栏 -->
       <div class="search-bar">
@@ -160,7 +160,7 @@ import {
   watch,
 } from 'vue'
 import {
-  Back,
+  Fold,
   Search,
   Tickets,
   Document,
@@ -202,10 +202,26 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'back': []
+  /** 折叠状态双向绑定 */
+  'update:collapsed': [value: boolean]
   /** 节点选中事件 — 将选中构件的图元 ID 或坐标传出，供父组件驱动 CAD 视图定位 */
   'node-select': [node: BillNode]
 }>()
+
+// ─── 折叠状态 ────────────────────────────────────────────────────────────────
+
+/** 本地折叠状态，响应外部 collapsed 变化 */
+const isCollapsed = ref(props.collapsed ?? false)
+
+watch(
+  () => props.collapsed,
+  (val) => { isCollapsed.value = val ?? false },
+)
+
+function toggleCollapse() {
+  isCollapsed.value = !isCollapsed.value
+  emit('update:collapsed', isCollapsed.value)
+}
 
 // ─── 搜索 ────────────────────────────────────────────────────────────────────
 
@@ -442,16 +458,20 @@ function onSearchInput() {
   flex-shrink: 0;
 }
 
-.collapse-btn {
+.toggle-sidebar-btn {
   font-size: 20px;
   color: #666;
   cursor: pointer;
   padding: 4px;
-  transition: color 0.2s;
+  transition: color 0.2s, transform 0.3s;
 }
 
-.collapse-btn:hover {
+.toggle-sidebar-btn:hover {
   color: #3761ff;
+}
+
+.toggle-sidebar-btn.is-collapsed {
+  transform: rotate(180deg);
 }
 
 /* ── 主内容区 ────────────────────────────────────────────────────────────── */

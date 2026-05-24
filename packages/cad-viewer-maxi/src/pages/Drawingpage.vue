@@ -2,7 +2,6 @@
   <div class="drawing-page">
     <!-- 左侧：对话与进度侧边栏 -->
     <ChatSidebar
-      :collapsed="sidebarCollapsed"
       :messages="messages"
       :steps="steps"
       :logs="logs"
@@ -17,9 +16,8 @@
 
     <!-- 中间：工程量清单侧边栏 -->
     <ChecklistSidebar
-      :collapsed="sidebarCollapsed"
+      v-model:collapsed="sidebarCollapsed"
       :tree-data="billTree"
-      @back="handleBack"
       @node-select="handleNodeSelect"
     />
 
