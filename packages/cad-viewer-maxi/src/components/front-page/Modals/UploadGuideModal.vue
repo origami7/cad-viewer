@@ -28,29 +28,33 @@
 
             <div class="form-group">
               <label class="form-label">地区选择</label>
-              <select v-model="localConfig.region" class="form-select">
-                <option v-for="item in regions" :key="item" :value="item">{{ item }}</option>
+              <select v-model="localConfig.regionId" class="form-select" :disabled="loadingRegions">
+                <option :value="0" disabled>请选择地区</option>
+                <option v-for="item in regions" :key="item.id" :value="item.id">{{ item.name }}</option>
               </select>
             </div>
 
             <div class="form-group">
               <label class="form-label">计算规则</label>
-              <select v-model="localConfig.calculationRules" class="form-select">
-                <option v-for="item in calculationRules" :key="item" :value="item">{{ item }}</option>
+              <select v-model="localConfig.calculationRuleId" class="form-select" :disabled="!localConfig.regionId || loadingCalculationRules">
+                <option :value="0" disabled>请选择计算规则</option>
+                <option v-for="item in calculationRules" :key="item.id" :value="item.id">{{ item.name }}</option>
               </select>
             </div>
 
             <div class="form-group">
               <label class="form-label">清单库</label>
-              <select v-model="localConfig.listLibrary" class="form-select">
-                <option v-for="item in listLibraries" :key="item" :value="item">{{ item }}</option>
+              <select v-model="localConfig.listLibraryId" class="form-select" :disabled="!localConfig.regionId || loadingListLibraries">
+                <option :value="0" disabled>请选择清单库</option>
+                <option v-for="item in listLibraries" :key="item.id" :value="item.id">{{ item.name }}</option>
               </select>
             </div>
 
             <div class="form-group">
               <label class="form-label">定额库</label>
-              <select v-model="localConfig.quotaLibrary" class="form-select">
-                <option v-for="item in quotaLibraries" :key="item" :value="item">{{ item }}</option>
+              <select v-model="localConfig.quotaLibraryId" class="form-select" :disabled="!localConfig.regionId || loadingQuotaLibraries">
+                <option :value="0" disabled>请选择定额库</option>
+                <option v-for="item in quotaLibraries" :key="item.id" :value="item.id">{{ item.name }}</option>
               </select>
             </div>
 
@@ -79,37 +83,39 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, toRef,watch } from 'vue'
+import { reactive, toRef, watch, ref, onMounted } from 'vue'
+import { getDictList } from '../../../api/dict'
+import type { DictItem } from '../../../api/dict'
 
 const projectTypes = [
   { label: '消防工程', value: '消防工程' },
   { label: '给排水工程', value: '给排水工程' },
   { label: '电气工程', value: '电气工程' },
-  { label: '通风空调工程', value: '通风空调工程' }
+  { label: '通风空调工程', value: '通风空调工程' },
 ]
 
-const regions = ['江苏省', '北京市', '上海市', '浙江省']
-const calculationRules = [
-  '2024建设工程工程量计算规则',
-  '2018建设工程工程量计算规则',
-  '2014建设工程工程量计算规则'
-]
-const listLibraries = ['江苏2013安装清单库', '国标2013清单库', '江苏2024清单库']
-const quotaLibraries = ['江苏省安装工程计价表（2014）', '国标安装工程定额（2018）', '江苏省安装工程计价表（2024）']
+const regions = ref<DictItem[]>([])
+const calculationRules = ref<DictItem[]>([])
+const listLibraries = ref<DictItem[]>([])
+const quotaLibraries = ref<DictItem[]>([])
+
+const loadingRegions = ref(false)
+const loadingCalculationRules = ref(false)
+const loadingListLibraries = ref(false)
+const loadingQuotaLibraries = ref(false)
 
 const props = defineProps<{
   visible: boolean
   modelValue: {
     projectTypes: string[]
-    region: string
-    calculationRules: string
-    listLibrary: string
-    quotaLibrary: string
+    regionId: number
+    calculationRuleId: number
+    listLibraryId: number
+    quotaLibraryId: number
     measurementMode: string
   }
 }>()
 
-// Keep local reactive ref synced with the prop so v-if stays reactive
 const localVisible = toRef(props, 'visible')
 
 const emit = defineEmits<{
@@ -120,11 +126,11 @@ const emit = defineEmits<{
 
 const localConfig = reactive({
   projectTypes: ['消防工程'] as string[],
-  region: '江苏省',
-  calculationRules: '2024建设工程工程量计算规则',
-  listLibrary: '江苏2013安装清单库',
-  quotaLibrary: '江苏省安装工程计价表（2014）',
-  measurementMode: '简约模式：快速出量'
+  regionId: 0,
+  calculationRuleId: 0,
+  listLibraryId: 0,
+  quotaLibraryId: 0,
+  measurementMode: '简约模式：快速出量',
 })
 
 watch(
@@ -133,8 +139,57 @@ watch(
     if (newVal) {
       Object.assign(localConfig, props.modelValue)
     }
-  }
+  },
 )
+
+watch(
+  () => localConfig.regionId,
+  async (newRegionId) => {
+    if (!newRegionId) {
+      calculationRules.value = []
+      listLibraries.value = []
+      quotaLibraries.value = []
+      localConfig.calculationRuleId = 0
+      localConfig.listLibraryId = 0
+      localConfig.quotaLibraryId = 0
+      return
+    }
+
+    loadingCalculationRules.value = true
+    loadingListLibraries.value = true
+    loadingQuotaLibraries.value = true
+
+    localConfig.calculationRuleId = 0
+    localConfig.listLibraryId = 0
+    localConfig.quotaLibraryId = 0
+    calculationRules.value = []
+    listLibraries.value = []
+    quotaLibraries.value = []
+
+    const fetchRules = getDictList({ type: 'calculation_rule', regionId: newRegionId })
+      .then((data: DictItem[]) => { calculationRules.value = data })
+      .finally(() => { loadingCalculationRules.value = false })
+
+    const fetchListLibs = getDictList({ type: 'inventory_base', regionId: newRegionId })
+      .then((data: DictItem[]) => { listLibraries.value = data })
+      .finally(() => { loadingListLibraries.value = false })
+
+    const fetchQuotaLibs = getDictList({ type: 'quota_base', regionId: newRegionId })
+      .then((data: DictItem[]) => { quotaLibraries.value = data })
+      .finally(() => { loadingQuotaLibraries.value = false })
+
+    await Promise.all([fetchRules, fetchListLibs, fetchQuotaLibs])
+  },
+)
+
+onMounted(async () => {
+  loadingRegions.value = true
+  try {
+    regions.value = await getDictList({ type: 'region' })
+  } finally {
+    loadingRegions.value = false
+  }
+})
 
 const handleConfirm = () => {
   emit('confirm', { ...localConfig })
@@ -249,6 +304,11 @@ const handleCancel = () => {
 .form-select:focus {
   border-color: #1a56db;
   background-color: #ffffff;
+}
+
+.form-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .checkbox-group {

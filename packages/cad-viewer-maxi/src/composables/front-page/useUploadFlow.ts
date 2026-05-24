@@ -2,10 +2,10 @@ import { computed, reactive, ref } from 'vue'
 
 export interface ProjectConfig {
   projectTypes: string[]
-  region: string
-  calculationRules: string
-  listLibrary: string
-  quotaLibrary: string
+  regionId: number
+  calculationRuleId: number
+  listLibraryId: number
+  quotaLibraryId: number
   measurementMode: string
 }
 
@@ -15,11 +15,11 @@ export function useUploadFlow() {
 
   const projectConfig = reactive<ProjectConfig>({
     projectTypes: ['消防工程'],
-    region: '江苏省',
-    calculationRules: '2024建设工程工程量计算规则',
-    listLibrary: '江苏2013安装清单库',
-    quotaLibrary: '江苏省安装工程计价表（2014）',
-    measurementMode: '简约模式：快速出量'
+    regionId: 0,
+    calculationRuleId: 0,
+    listLibraryId: 0,
+    quotaLibraryId: 0,
+    measurementMode: '简约模式：快速出量',
   })
 
   const displayProjectTypes = computed(() => {
