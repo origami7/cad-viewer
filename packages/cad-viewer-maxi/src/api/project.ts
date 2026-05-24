@@ -142,6 +142,10 @@ export interface ProjectDetail {
   ifcUrl: string
   bimUrl: string
   details: ProjectWorkflowDetail[]
+  /** 计量状态: 0=进行中, 1=成功, 2=失败 */
+  qtoStatus?: QtoStatus
+  mainBillExcelUrl?: string | null
+  componentUrl?: string | null
 }
 
 export interface ProjectWorkflowDetail {
@@ -279,6 +283,100 @@ export async function getComponent(projectId: number): Promise<ProjectComponentR
   const result: GetComponentResponse = await response.json()
   if (result.code !== 200 || !result.data) {
     throw new Error(result.msg || '获取构件清单失败')
+  }
+
+  return result.data
+}
+
+// ─── Project QTO (工程量清单) ────────────────────────────────────────────────
+
+/** QTO 计量状态 */
+export type QtoStatus = 0 | 1 | 2
+
+export const QtoStatusLabel: Record<QtoStatus, string> = {
+  0: '进行中',
+  1: '成功',
+  2: '失败',
+}
+
+export interface ProjectQtoCreateResponse {
+  code: number
+  msg: string
+  data: null
+}
+
+/**
+ * 触发生成工程量清单任务。
+ * 接口: GET /project/qto/create?projectId=<id>
+ * 触发后需轮询 /project/qto/query 查询状态。
+ */
+export async function qtoCreate(projectId: number): Promise<void> {
+  const params = new URLSearchParams({ projectId: String(projectId) })
+
+  const response = await fetch(`${BASE_URL}/project/qto/create?${params}`, {
+    method: 'GET',
+    headers: {
+      ...authHeaders(),
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: ProjectQtoCreateResponse = await response.json()
+  if (result.code !== 200) {
+    throw new Error(result.msg || '触发生成清单失败')
+  }
+}
+
+export interface ProjectQtoDetail {
+  id: number
+  buzTaskId: string
+  agentTaskId: number
+  userId: number
+  projectName: string
+  originPicIds: string
+  floorAboveNum: string
+  mainBill: string | null
+  otherBill: string | null
+  dwg2dxfUrl: string
+  ifcUrl: string | null
+  bimUrl: string | null
+  /** 计量状态: 0=进行中, 1=成功, 2=失败 */
+  qtoStatus: QtoStatus
+  mainBillExcelUrl: string | null
+  componentUrl: string | null
+}
+
+export interface ProjectQtoQueryResponse {
+  code: number
+  msg: string
+  data: ProjectQtoDetail | null
+}
+
+/**
+ * 查询工程量清单生成状态。
+ * 接口: GET /project/qto/query?projectId=<id>
+ * 建议轮询间隔 3~5 秒，qtoStatus 变为 1 或 2 时停止。
+ */
+export async function qtoQuery(projectId: number): Promise<ProjectQtoDetail> {
+  const params = new URLSearchParams({ projectId: String(projectId) })
+
+  const response = await fetch(`${BASE_URL}/project/qto/query?${params}`, {
+    method: 'GET',
+    headers: {
+      ...authHeaders(),
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: ProjectQtoQueryResponse = await response.json()
+  if (result.code !== 200 || !result.data) {
+    throw new Error(result.msg || '查询清单状态失败')
   }
 
   return result.data
