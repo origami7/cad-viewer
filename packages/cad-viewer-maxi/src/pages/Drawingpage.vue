@@ -293,6 +293,7 @@ const MAX_RETRIES = 3
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 let retryCount = 0
 let aborted = false
+let initLogTimer: ReturnType<typeof setTimeout> | null = null
 
 /** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
@@ -351,10 +352,19 @@ function abortPolling() {
  * 直接更新 steps / logs 状态（替代旧的 updateProgress 模式），
  * 由父组件驱动，ChatSidebar 纯响应式展示。
  */
+/** 各步骤进行中的文案 */
+const STEP_LOG_MESSAGES: Record<string, string> = {
+  'drawing-pre':             '图纸预处理：正在进行图纸清洗、渲染、格式转化，请稍后...',
+  'drawing-split':           '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后...',
+  'component-identify':     '构件识别：正在进行设备、管道、立管识别，请稍后...',
+  'inference-property':     '属性规格推理：正在进行设备、管道的属性规格推理，请稍后...',
+  'other-component-complete': '其他构件生成：正在进行...',
+}
+
 function applyStepUpdate(
   stepId: string,
   percentage: number,
-  subTaskMessage: string | undefined,
+  _subTaskMessage: string | undefined,
   status: StepStatus,
 ) {
   const arr = [...steps.value]
@@ -380,16 +390,34 @@ function applyStepUpdate(
 
   steps.value = arr
 
-  if (subTaskMessage) {
-    logs.value = [
-      ...logs.value,
-      {
-        title: subTaskMessage,
-        type: percentage >= 100 ? 'success' : 'loading',
-        level: 2,
-        timestamp: new Date().toISOString(),
-      },
-    ]
+  // 步骤变为 running 时注入对应文案（带上 stepId 标签以便按标签匹配）
+  if (status === 'running') {
+    const msg = STEP_LOG_MESSAGES[stepId]
+    if (msg) {
+      // 先检查该步骤是否已有日志，如有则不再追加（避免轮询重复推入）
+      const alreadyHas = logs.value.some((l) => l.stepId === stepId && l.level === 2)
+      if (!alreadyHas) {
+        logs.value = [
+          ...logs.value,
+          {
+            title: msg,
+            type: 'loading',
+            level: 2,
+            timestamp: new Date().toISOString(),
+            stepId,
+          },
+        ]
+      }
+    }
+  }
+  // 步骤变为 completed 时将对应 stepId 的 loading 日志改为 success
+  else if (status === 'completed') {
+    const arr2 = logs.value.map((l) =>
+      l.stepId === stepId && l.type === 'loading' && l.level === 2
+        ? { ...l, type: 'success' as const }
+        : l,
+    )
+    logs.value = arr2
   }
 
   // drawing-split 完成时触发 getCanvas
@@ -480,9 +508,18 @@ function seedProgress() {
     status: 'pending' as StepStatus,
   }))
   logs.value = [
-    { title: '任务启动成功，正在解析用户需求...',  type: 'info',    level: 0, timestamp: new Date().toISOString() },
-    { title: '已提交算量请求，等待后端处理...',    type: 'loading', level: 0, timestamp: new Date().toISOString() },
+    { title: '图纸读取成功，下一步开始进行xxx项目消防工程的计量。', type: 'loading', level: 0, timestamp: new Date().toISOString() },
   ]
+  // 1s 后自动将 init log 改为 success（不覆盖后续追加的步骤日志）
+  if (initLogTimer !== null) clearTimeout(initLogTimer)
+  initLogTimer = setTimeout(() => {
+    if (logs.value.length > 0) {
+      logs.value = [
+        { ...logs.value[0], type: 'success' as const },
+        ...logs.value.slice(1),
+      ]
+    }
+  }, 1000)
 }
 
 // 进入页面时从 store 同步 inputText

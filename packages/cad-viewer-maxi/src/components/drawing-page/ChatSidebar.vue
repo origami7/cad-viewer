@@ -114,34 +114,114 @@
               </div>
             </div>
 
-            <!-- 实时日志流 -->
-            <div v-if="logs.length > 0" class="log-stream">
-              <div class="log-stream-header">
-                <el-icon class="is-loading log-header-icon"><Loading /></el-icon>
-                <span class="log-header-label">实时执行日志</span>
-              </div>
-              <div class="log-list">
-                <div
-                  v-for="(log, idx) in logs"
-                  :key="idx"
-                  class="log-row"
-                  :class="logRowClass(log.level)"
+            <!-- ── 实时日志：可折叠层级列表 ──────────────────────────────── -->
+            <div class="log-stream">
+              <!-- 初始化日志（独立展示，不属于任何步骤） -->
+              <div
+                v-for="(log, idx) in initLogs"
+                :key="`init-${idx}`"
+                class="log-init-row"
+              >
+                <el-icon
+                  v-if="log.type === 'success'"
+                  class="log-icon log-icon--success"
                 >
+                  <CircleCheck />
+                </el-icon>
+                <el-icon
+                  v-else-if="log.type === 'loading'"
+                  class="log-icon log-icon--loading"
+                >
+                  <Loading />
+                </el-icon>
+                <el-icon
+                  v-else-if="log.type === 'error'"
+                  class="log-icon log-icon--error"
+                >
+                  <CircleClose />
+                </el-icon>
+                <span v-else class="log-dot" />
+                <span class="log-init-text">{{ log.title }}</span>
+              </div>
+
+              <!-- 步骤日志组（每个步骤一个可折叠面板） -->
+              <div
+                v-for="(group, gIdx) in stepLogGroups"
+                :key="group.id"
+                class="log-step-group"
+              >
+                <!-- 步骤头部（可点击展开/折叠） -->
+                <div
+                  class="log-step-header"
+                  :class="`log-step-header--${group.status}`"
+                  @click="toggleStep(gIdx)"
+                >
+                  <!-- 状态图标 -->
                   <el-icon
-                    v-if="log.type === 'success'"
-                    class="log-icon log-icon--success"
+                    v-if="group.status === 'completed'"
+                    class="step-icon step-icon--success"
                   >
                     <CircleCheck />
                   </el-icon>
                   <el-icon
-                    v-else-if="log.type === 'loading'"
-                    class="log-icon log-icon--loading"
+                    v-else-if="group.status === 'running'"
+                    class="step-icon step-icon--running"
                   >
                     <Loading />
                   </el-icon>
-                  <span v-else class="log-dot" />
+                  <el-icon
+                    v-else-if="group.status === 'failed'"
+                    class="step-icon step-icon--failed"
+                  >
+                    <CircleClose />
+                  </el-icon>
+                  <span v-else class="step-icon step-icon--pending" />
 
-                  <span class="log-title">{{ log.title }}</span>
+                  <!-- 步骤名称 -->
+                  <span class="step-name">{{ group.name }}</span>
+
+                  <!-- 展开箭头（仅当该步骤有日志时显示） -->
+                  <el-icon
+                    v-if="group.logs.length > 0"
+                    class="step-arrow"
+                    :class="{ 'step-arrow--open': expandedSteps.has(gIdx) }"
+                  >
+                    <ArrowRight />
+                  </el-icon>
+                </div>
+
+                <!-- 步骤详情（可折叠内容） -->
+                <div
+                  v-if="group.logs.length > 0"
+                  class="log-step-body"
+                  :class="{ 'log-step-body--visible': expandedSteps.has(gIdx) }"
+                >
+                  <div
+                    v-for="(log, lIdx) in group.logs"
+                    :key="`${gIdx}-${lIdx}`"
+                    class="log-detail-row"
+                  >
+                    <el-icon
+                      v-if="log.type === 'success'"
+                      class="log-icon log-icon--success"
+                    >
+                      <CircleCheck />
+                    </el-icon>
+                    <el-icon
+                      v-else-if="log.type === 'loading'"
+                      class="log-icon log-icon--loading"
+                    >
+                      <Loading />
+                    </el-icon>
+                    <el-icon
+                      v-else-if="log.type === 'error'"
+                      class="log-icon log-icon--error"
+                    >
+                      <CircleClose />
+                    </el-icon>
+                    <span v-else class="log-dot" />
+                    <span class="log-detail-text">{{ log.title }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -153,7 +233,6 @@
       <!-- 底部输入框 -->
       <div class="input-section">
         <div class="chat-input-wrapper">
-          <!-- 已选择文件的标签 -->
           <div v-if="inputFile" class="file-tag-pill-wrapper">
             <div class="file-tag-pill">
               <div class="file-tag-pill-left">
@@ -196,21 +275,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Back, CircleCheck, Document, Paperclip, Promotion, Loading } from '@element-plus/icons-vue'
+import { computed, reactive } from 'vue'
+import {
+  ArrowRight,
+  Back,
+  CircleCheck,
+  CircleClose,
+  Document,
+  Loading,
+  Paperclip,
+  Promotion,
+} from '@element-plus/icons-vue'
 
 // ─── Message types ───────────────────────────────────────────────────────────
 
 export type MessageRole = 'user' | 'ai'
 
 export interface ChatMessage {
-  /** 消息角色：user = 用户气泡靠右，ai = AI 气泡靠左 */
   role: MessageRole
-  /** 消息文本 */
   text: string
-  /** 附带图纸文件名（仅 user 消息可能携带） */
   fileName?: string
-  /** 是否为算量进度消息（仅 ai 消息有效） */
   isProgress?: boolean
 }
 
@@ -221,35 +305,27 @@ export type StepStatus = 'pending' | 'running' | 'completed' | 'failed'
 export interface CalculationStep {
   id: string
   name: string
-  /** ms, used for ETA calculation */
   timeWindow: number
-  /** estimated duration in seconds */
   estimatedDuration: number
-  /** 0–100 */
   percentage: number
   status: StepStatus
-  /** start timestamp of this step (ms) */
   startTime?: number
 }
 
 export interface SubTaskLog {
-  /** displayed title text */
   title: string
-  /** determines icon and color style */
-  type: 'success' | 'loading' | 'info'
-  /** indent level: 0 = main section, 1 = sub-step, 2 = detail */
+  type: 'success' | 'loading' | 'info' | 'error'
   level: 0 | 1 | 2
-  /** ISO timestamp */
   timestamp: string
+  /** 所属步骤 id，用于按标签匹配 */
+  stepId?: string
 }
 
 // ─── Props & Emits ───────────────────────────────────────────────────────────
 
 const props = defineProps<{
   messages: ChatMessage[]
-  /** 算量步骤列表（由父组件驱动更新） */
   steps: CalculationStep[]
-  /** 实时日志列表（由父组件驱动更新） */
   logs: SubTaskLog[]
   inputText: string
   inputFile: File | null
@@ -266,16 +342,15 @@ const emit = defineEmits<{
 // ─── Fixed 5-step plan ───────────────────────────────────────────────────────
 
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTime'>[] = [
-  { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
-  { id: 'drawing-split',           name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
-  { id: 'component-identify',       name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
-  { id: 'inference-property',      name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
-  { id: 'other-component-complete',name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
+  { id: 'drawing-pre',              name: '预处理',         timeWindow: 0, estimatedDuration: 20  },
+  { id: 'drawing-split',            name: '图纸划分',       timeWindow: 0, estimatedDuration: 120 },
+  { id: 'component-identify',       name: '构件识别',       timeWindow: 0, estimatedDuration: 60  },
+  { id: 'inference-property',       name: '属性规格推理',   timeWindow: 0, estimatedDuration: 120 },
+  { id: 'other-component-complete', name: '其他构件生成',   timeWindow: 0, estimatedDuration: 120 },
 ]
 
-// ─── Overview table derived from props ───────────────────────────────────────
+// ─── Overview table ─────────────────────────────────────────────────────────
 
-/** Resolved rows: real data when present, fixed plan when not */
 const resolvedRows = computed(() =>
   STEP_DEFINITIONS.map((def) => {
     const live = props.steps.find((s) => s.id === def.id)
@@ -283,12 +358,10 @@ const resolvedRows = computed(() =>
   }),
 )
 
-/** Index of the currently-running step (-1 if none) */
 const activeStepIndex = computed(() =>
   resolvedRows.value.findIndex((s) => s.status === 'running'),
 )
 
-/** Overall weighted progress (0–100) */
 const overallPercentage = computed(() => {
   const rows = resolvedRows.value
   if (rows.length === 0) return 0
@@ -301,7 +374,6 @@ const overallPercentage = computed(() => {
   return Math.round((done / total) * 100)
 })
 
-/** Estimated remaining seconds */
 const etaSeconds = computed(() => {
   const rows = resolvedRows.value
   const active = rows[activeStepIndex.value]
@@ -323,19 +395,84 @@ const etaDisplay = computed(() => {
   return rem > 0 ? `约${m}分${rem}秒` : `约${m}分钟`
 })
 
-// ─── Live log stream ─────────────────────────────────────────────────────────
+// ─── Log grouping ────────────────────────────────────────────────────────────
 
-const logRowClass = (level: SubTaskLog['level']) => {
-  switch (level) {
-    case 0: return 'log-row--main'
-    case 1: return 'log-row--sub'
-    default: return 'log-row--detail'
+/** 初始化日志：level=0 且无 stepId */
+const initLogs = computed(() => props.logs.filter((l) => l.level === 0 && !l.stepId))
+
+interface LogGroup {
+  id: string
+  name: string
+  status: StepStatus
+  logs: SubTaskLog[]
+}
+
+/**
+ * 按 stepId 标签匹配：每个步骤显示自己 stepId 对应的日志（最多 1 条）。
+ * 即使同一步骤被轮询多次推入了多条日志，也只取最新 1 条。
+ */
+const stepLogGroups = computed((): LogGroup[] => {
+  return resolvedRows.value
+    .filter((row) => row.status !== 'pending')
+    .map((row) => {
+      const matched = props.logs
+        .filter((l) => l.stepId === row.id && l.level === 2)
+        .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+      return {
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        logs: matched.slice(0, 1),
+      }
+    })
+})
+
+// ─── 展开状态管理 ────────────────────────────────────────────────────────────
+
+/**
+ * 展开状态记录：Set 中存储的是已展开的步骤索引。
+ * 用 reactive Set 而非普通 Set，确保 Vue 能追踪变化。
+ */
+const expandedSteps = reactive(new Set<number>())
+
+/** 切换指定步骤的展开状态 */
+function toggleStep(index: number) {
+  if (expandedSteps.has(index)) {
+    expandedSteps.delete(index)
+  }
+  else {
+    expandedSteps.add(index)
   }
 }
+
+/** 监听 steps 变化，自动展开/收起步骤面板 */
+import { watch } from 'vue'
+
+watch(
+  () => props.steps.map((s) => s.status),
+  (newStatuses, oldStatuses) => {
+    if (!newStatuses) return
+    newStatuses.forEach((status, idx) => {
+      if (status === 'running') {
+        // 进行中 → 自动展开
+        expandedSteps.add(idx)
+        // 同时收起已完成的上一步，避免列表过密
+        if (idx > 0 && oldStatuses?.[idx - 1] === 'completed') {
+          expandedSteps.delete(idx - 1)
+        }
+      }
+      else if (status === 'completed') {
+        // 完成 → 保持展开以显示最终日志，稍后可手动收起
+        expandedSteps.add(idx)
+      }
+    })
+  },
+  { deep: true },
+)
 </script>
 
 <style scoped>
-/* 左侧侧边栏 */
+/* ── 侧边栏基础 ─────────────────────────────────────────────────────────── */
 .chat-sidebar {
   width: 380px;
   height: 100vh;
@@ -343,12 +480,10 @@ const logRowClass = (level: SubTaskLog['level']) => {
   border-right: 1px solid #e8e8e8;
   display: flex;
   flex-direction: column;
-  transition: width 0.3s ease;
   z-index: 100;
   flex-shrink: 0;
 }
 
-/* 侧边栏顶部操作条 */
 .sidebar-header {
   display: flex;
   align-items: center;
@@ -366,12 +501,8 @@ const logRowClass = (level: SubTaskLog['level']) => {
   padding: 4px;
   transition: color 0.2s;
 }
+.back-btn:hover { color: #3761ff; }
 
-.back-btn:hover {
-  color: #3761ff;
-}
-
-/* 中间对话与进度区域 */
 .chat-content {
   flex: 1;
   display: flex;
@@ -389,22 +520,15 @@ const logRowClass = (level: SubTaskLog['level']) => {
   gap: 16px;
 }
 
-/* ── 统一消息气泡容器 ────────────────────────────────────────────────────── */
+/* ── 消息气泡 ────────────────────────────────────────────────────────────── */
 .message-item {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+.message-item--user { align-items: flex-end; }
+.message-item--ai  { align-items: flex-start; }
 
-.message-item--user {
-  align-items: flex-end;
-}
-
-.message-item--ai {
-  align-items: flex-start;
-}
-
-/* ── 用户气泡 ────────────────────────────────────────────────────────────── */
 .file-tag {
   display: inline-flex;
   align-items: center;
@@ -416,10 +540,7 @@ const logRowClass = (level: SubTaskLog['level']) => {
   font-size: 13px;
   color: #3761ff;
 }
-
-.file-tag .el-icon {
-  font-size: 14px;
-}
+.file-tag .el-icon { font-size: 14px; }
 
 .message-bubble {
   max-width: 85%;
@@ -429,21 +550,16 @@ const logRowClass = (level: SubTaskLog['level']) => {
   line-height: 1.6;
   word-break: break-word;
 }
-
 .user-bubble {
   background-color: #3761ff;
   color: #ffffff;
   border-radius: 12px 12px 4px 12px;
 }
-
 .ai-bubble {
   background-color: #f0f0f0;
   color: #1a1a1a;
   border-radius: 12px 12px 12px 4px;
 }
-
-/* ── AI 进度气泡 ─────────────────────────────────────────────────────────── */
-/* 进度消息的气泡不带进度，下方的进度表才是视觉主体 */
 .message-item--ai .message-bubble.ai-bubble {
   font-size: 13px;
   color: #666;
@@ -459,7 +575,6 @@ const logRowClass = (level: SubTaskLog['level']) => {
   overflow: hidden;
   margin-top: 4px;
 }
-
 .overview-header {
   display: grid;
   grid-template-columns: 1fr 72px 88px;
@@ -468,14 +583,12 @@ const logRowClass = (level: SubTaskLog['level']) => {
   background: linear-gradient(135deg, #e8f1ff 0%, #dbeafe 100%);
   border-bottom: 1px solid #d0e4ff;
 }
-
 .overview-title {
   font-size: 12px;
   font-weight: 600;
   color: #3761ff;
   letter-spacing: 0.3px;
 }
-
 .overview-row {
   display: grid;
   grid-template-columns: 1fr 72px 88px;
@@ -486,18 +599,9 @@ const logRowClass = (level: SubTaskLog['level']) => {
   transition: background 0.2s;
   overflow: hidden;
 }
-
-.overview-row:last-of-type {
-  border-bottom: none;
-}
-
-.overview-row--active {
-  background: #f0f5ff;
-}
-
-.overview-row--done .cell-name {
-  color: #52c41a;
-}
+.overview-row:last-of-type { border-bottom: none; }
+.overview-row--active { background: #f0f5ff; }
+.overview-row--done .cell-name { color: #52c41a; }
 
 .overview-cell {
   display: flex;
@@ -506,11 +610,7 @@ const logRowClass = (level: SubTaskLog['level']) => {
   font-size: 13px;
   color: #333;
 }
-
-.overview-cell--name {
-  gap: 6px;
-  font-weight: 500;
-}
+.overview-cell--name { gap: 6px; font-weight: 500; }
 
 .cell-step-num {
   display: inline-flex;
@@ -525,26 +625,11 @@ const logRowClass = (level: SubTaskLog['level']) => {
   font-weight: 600;
   flex-shrink: 0;
 }
+.overview-row--active .cell-step-num { background: #3761ff; color: #fff; }
+.overview-row--done .cell-step-num { background: #52c41a; color: #fff; }
 
-.overview-row--active .cell-step-num {
-  background: #3761ff;
-  color: #fff;
-}
-
-.overview-row--done .cell-step-num {
-  background: #52c41a;
-  color: #fff;
-}
-
-.cell-check .el-icon {
-  color: #52c41a;
-  font-size: 16px;
-}
-
-.cell-running-icon .el-icon {
-  color: #3761ff;
-  font-size: 16px;
-}
+.cell-check .el-icon { color: #52c41a; font-size: 16px; }
+.cell-running-icon .el-icon { color: #3761ff; font-size: 16px; }
 
 .cell-name {
   font-size: 12px;
@@ -553,7 +638,6 @@ const logRowClass = (level: SubTaskLog['level']) => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .overview-cell--eta {
   font-size: 11px;
   color: #666;
@@ -562,15 +646,8 @@ const logRowClass = (level: SubTaskLog['level']) => {
   text-overflow: ellipsis;
   text-align: center;
 }
-
-.overview-cell--progress {
-  gap: 8px;
-}
-
-.row-progress {
-  flex: 1;
-}
-
+.overview-cell--progress { gap: 8px; }
+.row-progress { flex: 1; }
 .row-pct {
   font-size: 11px;
   font-weight: 600;
@@ -579,12 +656,8 @@ const logRowClass = (level: SubTaskLog['level']) => {
   text-align: right;
   flex-shrink: 0;
 }
+.overview-row--done .row-pct { color: #52c41a; }
 
-.overview-row--done .row-pct {
-  color: #52c41a;
-}
-
-/* 总体进度摘要行 */
 .overview-footer {
   display: flex;
   align-items: center;
@@ -593,25 +666,19 @@ const logRowClass = (level: SubTaskLog['level']) => {
   background: #fafafa;
   border-top: 1px solid #e8e8e8;
 }
-
 .footer-label {
   font-size: 12px;
   font-weight: 600;
   color: #333;
   white-space: nowrap;
 }
-
 .footer-eta {
   font-size: 12px;
   color: #999;
   white-space: nowrap;
   min-width: 90px;
 }
-
-.footer-progress {
-  flex: 1;
-}
-
+.footer-progress { flex: 1; }
 .footer-pct {
   font-size: 13px;
   font-weight: 700;
@@ -621,105 +688,133 @@ const logRowClass = (level: SubTaskLog['level']) => {
   flex-shrink: 0;
 }
 
-/* ── 动态日志流 ────────────────────────────────────────────────────────────── */
+/* ── 实时日志流（可折叠层级列表） ──────────────────────────────────────── */
 .log-stream {
   width: 100%;
-  border: 1px solid #e8e8e8;
-  border-radius: 10px;
-  overflow: hidden;
   margin-top: 4px;
 }
 
-.log-stream-header {
+/* 初始化日志行 */
+.log-init-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
-  background: linear-gradient(135deg, #f0fff4 0%, #e8faf0 100%);
-  border-bottom: 1px solid #c8eacc;
-}
-
-.log-header-icon {
-  color: #52c41a;
-  font-size: 14px;
-}
-
-.log-header-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #389e0d;
-  letter-spacing: 0.3px;
-}
-
-.log-list {
-  padding: 8px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-/* log level indent */
-.log-row--main {
-  padding-left: 0;
-}
-.log-row--sub {
-  padding-left: 16px;
-}
-.log-row--detail {
-  padding-left: 32px;
-}
-
-.log-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  padding: 4px 0;
   font-size: 13px;
-  line-height: 1.5;
+}
+.log-init-text {
+  color: #666;
+  font-size: 13px;
 }
 
-.log-icon--success {
-  color: #52c41a;
-  font-size: 14px;
-  flex-shrink: 0;
+/* 步骤分组容器 */
+.log-step-group {
+  padding: 4px 0;
 }
 
-.log-icon--loading {
-  color: #3761ff;
-  font-size: 14px;
+/* 步骤头部（可点击） */
+.log-step-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  user-select: none;
+}
+.log-step-header:hover { opacity: 0.75; }
+
+/* 步骤状态图标 */
+.step-icon {
+  font-size: 15px;
   flex-shrink: 0;
 }
+.step-icon--success { color: #52c41a; }
+.step-icon--running { color: #3761ff; }
+.step-icon--pending {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #d0d0d0;
+  flex-shrink: 0;
+}
+.step-icon--failed { color: #ff4d4f; }
+
+.step-name {
+  flex: 1;
+  font-size: 13px;
+  color: #666;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-step-header--failed .step-name { color: #ff4d4f; }
+
+/* 折叠箭头 */
+.step-arrow {
+  font-size: 12px;
+  color: #bbb;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+.step-arrow--open {
+  transform: rotate(90deg);
+  color: #888;
+}
+
+/* 步骤详情（可折叠内容） */
+.log-step-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+  overflow: hidden;
+}
+.log-step-body--visible {
+  grid-template-rows: 1fr;
+}
+.log-step-body > div {
+  overflow: hidden;
+}
+
+.log-detail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0 3px 24px;
+}
+
+/* 共享图标样式 */
+.log-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.log-icon--success { color: #52c41a; }
+.log-icon--loading { color: #3761ff; }
+.log-icon--error   { color: #ff4d4f; }
 
 .log-dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #52c41a;
+  background: #d9d9d9;
   flex-shrink: 0;
+  margin-top: 5px;
 }
 
-.log-title {
-  color: #333;
-  word-break: break-all;
-}
-
-.log-row--detail .log-title {
-  color: #888;
+.log-detail-text {
+  flex: 1;
   font-size: 12px;
+  color: #666;
+  line-height: 1.6;
+  word-break: break-word;
 }
 
 /* 动态日志流滚动条美化 */
-.log-list::-webkit-scrollbar {
-  width: 4px;
-}
-.log-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-.log-list::-webkit-scrollbar-thumb {
-  background: #d9d9d9;
-  border-radius: 4px;
-}
+.chat-messages::-webkit-scrollbar,
+.log-init-row::-webkit-scrollbar { display: none; }
 
 /* ── 底部输入框 ──────────────────────────────────────────────────────────── */
 .input-section {
@@ -728,11 +823,7 @@ const logRowClass = (level: SubTaskLog['level']) => {
   flex-shrink: 0;
   box-sizing: border-box;
 }
-
-.file-tag-pill-wrapper {
-  margin-bottom: 12px;
-}
-
+.file-tag-pill-wrapper { margin-bottom: 12px; }
 .file-tag-pill {
   display: inline-flex;
   align-items: center;
@@ -744,18 +835,15 @@ const logRowClass = (level: SubTaskLog['level']) => {
   border: 1px solid #e2e8f0;
   border-radius: 9999px;
 }
-
 .file-tag-pill-left {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-
 .file-icon {
   color: #3761ff;
   flex-shrink: 0;
 }
-
 .file-name {
   font-size: 14px;
   color: #1a1a1a;
@@ -764,7 +852,6 @@ const logRowClass = (level: SubTaskLog['level']) => {
   text-overflow: ellipsis;
   max-width: 200px;
 }
-
 .file-tag-pill-close {
   display: flex;
   align-items: center;
@@ -780,23 +867,17 @@ const logRowClass = (level: SubTaskLog['level']) => {
   padding: 0;
   margin-left: 8px;
 }
-
 .file-tag-pill-close:hover {
   background-color: #f0f0f0;
   color: #666;
 }
-
 .chat-input-wrapper {
   background-color: #ffffff;
   border-radius: 12px;
   padding: 16px;
   border: 1px solid #e8e8e8;
 }
-
-.chat-input :deep(.el-textarea) {
-  border: none;
-}
-
+.chat-input :deep(.el-textarea) { border: none; }
 .chat-input :deep(.el-textarea__inner) {
   border: none !important;
   padding: 8px 12px;
@@ -806,12 +887,10 @@ const logRowClass = (level: SubTaskLog['level']) => {
   box-shadow: none !important;
   color: #1a1a1a;
 }
-
 .chat-input :deep(.el-textarea__inner:focus) {
   box-shadow: none !important;
   border: none !important;
 }
-
 .input-actions {
   display: flex;
   justify-content: space-between;
@@ -819,7 +898,6 @@ const logRowClass = (level: SubTaskLog['level']) => {
   padding-top: 12px;
   border-top: 1px solid #f0f0f0;
 }
-
 .upload-btn {
   color: #666;
   border: none;
@@ -828,16 +906,11 @@ const logRowClass = (level: SubTaskLog['level']) => {
   font-size: 14px;
   transition: all 0.2s ease;
 }
-
 .upload-btn:hover {
   color: #3761ff;
   background: #f0f5ff;
 }
-
-.upload-btn:active {
-  transform: translateY(0);
-}
-
+.upload-btn:active { transform: translateY(0); }
 .send-btn {
   padding: 10px 24px;
   font-size: 15px;
@@ -845,19 +918,14 @@ const logRowClass = (level: SubTaskLog['level']) => {
   background: #3761ff;
   transition: all 0.2s ease;
 }
-
 .send-btn:hover {
   background: #2b4dff;
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(55, 97, 255, 0.35);
 }
-
 .send-btn:active {
   transform: translateY(0);
   box-shadow: 0 2px 6px rgba(55, 97, 255, 0.25);
 }
-
-.send-btn .el-icon {
-  margin-right: 6px;
-}
+.send-btn .el-icon { margin-right: 6px; }
 </style>
