@@ -48,14 +48,14 @@ export default defineConfig(({ command, mode }) => {
       port: 5173,
       proxy: {
         '/api': {
-          target: 'http://192.168.3.2:8120',
+          target: 'http://test.api.maxi.com.cn',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
         },
-        '/oss': {
-          target: 'http://192.168.3.2:8121',
+        '/manager': {
+          target: 'http://test.manager.maxi.com.cn',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/oss/, ''),
+          rewrite: (path) => path.replace(/^\/manager/, ''),
         },
       },
     },
