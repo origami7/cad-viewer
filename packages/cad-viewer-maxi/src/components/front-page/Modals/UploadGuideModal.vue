@@ -74,7 +74,7 @@
           </div>
           <div class="modal-footer">
             <button class="btn-secondary" @click="handleCancel">取消</button>
-            <button class="btn-primary" @click="handleConfirm">确定</button>
+            <button class="btn-primary" :disabled="!isFormValid" @click="handleConfirm">确定</button>
           </div>
         </div>
       </div>
@@ -83,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, toRef, watch, ref, onMounted } from 'vue'
+import { reactive, toRef, watch, ref, onMounted, computed } from 'vue'
 import { getDictList } from '../../../api/dict'
 import type { DictItem } from '../../../api/dict'
 
@@ -132,6 +132,14 @@ const localConfig = reactive({
   quotaLibraryId: 0,
   measurementMode: '简约模式：快速出量',
 })
+
+const isFormValid = computed(() =>
+  localConfig.projectTypes.length > 0 &&
+  localConfig.regionId > 0 &&
+  localConfig.calculationRuleId > 0 &&
+  localConfig.listLibraryId > 0 &&
+  localConfig.quotaLibraryId > 0,
+)
 
 watch(
   () => props.visible,
@@ -423,23 +431,27 @@ const handleCancel = () => {
   transition: all 0.3s ease;
   border: none;
   cursor: pointer;
+  border-radius: 0.75rem;
 }
 
 .btn-primary {
   background-color: #1a56db;
   color: #ffffff;
-  border-radius: 9999px;
 }
 
 .btn-primary:hover {
   background-color: #1e40af;
 }
 
+.btn-primary:disabled {
+  background-color: #93c5fd;
+  cursor: not-allowed;
+}
+
 .btn-secondary {
   background-color: #ffffff;
   color: #666;
   border: 1px solid #d9d9d9;
-  border-radius: 0.75rem;
 }
 
 .btn-secondary:hover {
