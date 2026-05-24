@@ -223,6 +223,67 @@ export async function deleteProject(id: number): Promise<void> {
   }
 }
 
+// ─── Component List / 构件清单 ─────────────────────────────────────────────────
+
+export interface ComponentSummary {
+  componentName: string
+  componentType: string
+  specification?: string
+  material?: string
+  unit?: string
+  totalAmount: number
+  count: number
+}
+
+export interface FloorSystemDto {
+  floorName: string
+  /** Key: 分类名称 (如 "结构", "装修"), Value: 该分类下的构件列表 */
+  summaryList: Record<string, ComponentSummary[]> | null
+}
+
+export interface BuildingDto {
+  buildName: string
+  floorDtos: FloorSystemDto[]
+}
+
+export interface ProjectComponentResponse {
+  name: string | null
+  status: number
+  buildings: BuildingDto[]
+}
+
+export interface GetComponentResponse {
+  code: number
+  msg: string
+  data: ProjectComponentResponse | null
+}
+
+/**
+ * 根据项目 ID 查询构件清单。
+ * 接口: GET /project/getComponent?projectId=<id>
+ */
+export async function getComponent(projectId: number): Promise<ProjectComponentResponse> {
+  const params = new URLSearchParams({ projectId: String(projectId) })
+
+  const response = await fetch(`${BASE_URL}/project/getComponent?${params}`, {
+    method: 'GET',
+    headers: {
+      ...authHeaders(),
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: GetComponentResponse = await response.json()
+  if (result.code !== 200 || !result.data) {
+    throw new Error(result.msg || '获取构件清单失败')
+  }
+
+  return result.data
+}
+
 // ─── Canvas / 图纸列表 ─────────────────────────────────────────────────────────
 
 /** 图框范围: [x1, y1, x2, y2] 左下角 → 右上角坐标 */

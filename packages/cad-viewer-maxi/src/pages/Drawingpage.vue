@@ -49,6 +49,12 @@
         <el-button size="small" type="danger" @click="clearAnnotations">
           清除标注
         </el-button>
+        <el-button size="small" type="warning" @click="testGetCanvas79">
+          调试 getCanvas(79)
+        </el-button>
+        <el-button size="small" type="info" @click="testGetComponent79">
+          调试 getComponent(79)
+        </el-button>
       </div>
     </div>
   </div>
@@ -83,7 +89,7 @@ import {
   createLocationMarker,
   clearAllLocationMarkers,
 } from '../composables/drawing-page'
-import { getCanvas, getProjectDetails } from '../api/project'
+import { getCanvas, getComponent, getProjectDetails } from '../api/project'
 import { initializeLocale } from '../locale'
 import { store } from '../store'
 
@@ -103,6 +109,7 @@ const inputText = ref('')
 
 // ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
 const billTree = ref<BillNode[]>([])
+const componentData = ref<import('../api/project').ProjectComponentResponse | null>(null)
 
 /** 根据 ProjectDetail.mainBill / ProjectRecord.otherBill JSON 构造树 */
 function buildBillTree(billJson: string): BillNode[] {
@@ -113,6 +120,95 @@ function buildBillTree(billJson: string): BillNode[] {
   catch {
     return getMockBillTree()
   }
+}
+
+/** 将 getComponent 接口返回的构件清单转换为 BillNode 树 */
+function buildBillTreeFromComponent(data: import('../api/project').ProjectComponentResponse): BillNode[] {
+  if (!data.buildings || data.buildings.length === 0) return []
+
+  const roots: BillNode[] = []
+
+  for (const building of data.buildings) {
+    const buildingNode: BillNode = {
+      id: `bld_${building.buildName}`,
+      name: building.buildName,
+      level: 0,
+      isLeaf: false,
+      children: [],
+    }
+
+    // ─── 同楼层名可能重复出现，按 name 合并去重，保留有数据的那个 ──
+    const floorMap = new Map<string, import('../api/project').FloorSystemDto>()
+    for (const floor of building.floorDtos ?? []) {
+      const existing = floorMap.get(floor.floorName)
+      const existingHasData = existing?.summaryList && Object.keys(existing.summaryList).length > 0
+      const currentHasData = floor.summaryList && Object.keys(floor.summaryList).length > 0
+      if (!existing || (!existingHasData && currentHasData)) {
+        floorMap.set(floor.floorName, floor)
+      }
+    }
+
+    for (const [floorName, floor] of floorMap) {
+      if (!floor.summaryList || Object.keys(floor.summaryList).length === 0) continue
+
+      const floorNode: BillNode = {
+        id: `floor_${building.buildName}_${floorName}`,
+        name: floorName,
+        level: 1,
+        isLeaf: false,
+        children: [],
+      }
+
+      for (const [componentType, items] of Object.entries(floor.summaryList)) {
+        const typeNode: BillNode = {
+          id: `type_${building.buildName}_${floorName}_${componentType}`,
+          name: componentType,
+          level: 2,
+          isLeaf: false,
+          children: [],
+        }
+
+        for (const item of items ?? []) {
+          // componentName 为空时，用 specification + componentType 兜底
+          const displayName = item.componentName
+            ? item.componentName.replace(/^VALUE_/, '')
+            : (item.specification ? `${item.specification} ${item.componentType}` : item.componentType)
+
+          const leafNode: BillNode = {
+            id: `comp_${item.componentName}_${item.componentType}_${Math.random().toString(36).slice(2, 8)}`,
+            name: displayName,
+            quantity: item.totalAmount || undefined,
+            unit: item.unit ?? undefined,
+            level: 3,
+            isLeaf: true,
+            count: item.count,
+            properties: {
+              componentType: item.componentType,
+              specification: item.specification ?? '',
+              material: item.material ?? '',
+              unit: item.unit ?? '',
+              count: item.count,
+            },
+          }
+          typeNode.children!.push(leafNode)
+        }
+
+        if (typeNode.children!.length > 0) {
+          floorNode.children!.push(typeNode)
+        }
+      }
+
+      if (floorNode.children!.length > 0) {
+        buildingNode.children!.push(floorNode)
+      }
+    }
+
+    if (buildingNode.children!.length > 0) {
+      roots.push(buildingNode)
+    }
+  }
+
+  return roots
 }
 
 /** 将后端返回的扁平数组转换为 BillNode 树 */
@@ -287,13 +383,14 @@ const dwg2dxfUrl = ref<string>('')
 
 // ─── 轮询状态 ─────────────────────────────────────────────────────────────
 
-const POLL_INTERVAL = 3000
+const POLL_INTERVAL = 15000
 const MAX_RETRIES = 3
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 let retryCount = 0
 let aborted = false
 let initLogTimer: ReturnType<typeof setTimeout> | null = null
+let componentIdentifyFinalCalled = false
 
 /** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
@@ -337,6 +434,7 @@ function startPolling(projectId: number) {
   abortPolling()
   aborted = false
   retryCount = 0
+  componentIdentifyFinalCalled = false
   _poll(projectId)
 }
 
@@ -453,6 +551,22 @@ async function _poll(projectId: number) {
       return found ? found.status === '1' : false
     })
     const hasFailed = detail.details.some((d) => d.status === '3')
+
+    // ─── 构件清单轮询 ───────────────────────────────────────────────────
+    const componentStep = detail.details.find((d) => d.node === 'component-identify')
+    const componentRunning = componentStep?.status === '2'
+    const componentCompleted = componentStep?.status === '1'
+
+    if (componentRunning || (componentCompleted && !componentIdentifyFinalCalled)) {
+      const raw = await getComponent(projectId)
+      componentData.value = raw
+      billTree.value = buildBillTreeFromComponent(raw)
+      if (componentCompleted && !componentIdentifyFinalCalled) {
+        componentIdentifyFinalCalled = true
+        console.log('[DEBUG] getComponent final result:', componentData.value)
+      }
+    }
+    // ─── 构件清单轮询结束 ───────────────────────────────────────────────
 
     if (allMainDone) {
       ElMessage.success('算量流程已完成')
@@ -655,6 +769,68 @@ const clearAnnotations = () => {
   clearAllBBoxes()
   console.log('[DEBUG] All test annotations cleared.')
 }
+
+const testGetCanvas79 = async () => {
+  try {
+    ElMessage.info('正在请求 getCanvas(79)...')
+    const result = await getCanvas(79)
+    canvasList.value = result.list
+    dwg2dxfUrl.value = result.dwg2dxfUrl ?? ''
+    renderPicFrameBBoxes(result.list)
+    ElMessage.success(`getCanvas(79) 返回 ${result.list.length} 张图纸`)
+  }
+  catch (err) {
+    ElMessage.error((err as Error).message || 'getCanvas(79) 请求失败')
+    console.error('[DEBUG] getCanvas(79) error:', err)
+  }
+}
+
+const testGetComponent79 = async () => {
+  try {
+    ElMessage.info('正在请求 getComponent(79)...')
+    const result = await getComponent(79)
+    console.log('[DEBUG] getComponent(79) result:', JSON.stringify(result, null, 2))
+    componentData.value = result
+    billTree.value = buildBillTreeFromComponent(result)
+    ElMessage.success(
+      result.status === 1
+        ? `构件清单已生成，共 ${result.buildings.length} 个楼栋`
+        : '构件清单生成中，暂无数据',
+    )
+  }
+  catch (err) {
+    ElMessage.error((err as Error).message || 'getComponent(79) 请求失败')
+    console.error('[DEBUG] getComponent(79) error:', err)
+  }
+}
+
+/** 将 getCanvas 返回的图纸列表中的 picFrame 渲染为 BBox 边界框 */
+function renderPicFrameBBoxes(canvasList_: import('../api/project').CanvasDto[]) {
+  clearAllBBoxes()
+  let bboxCount = 0
+  for (const canvas of canvasList_) {
+    if (canvas.picFrame && canvas.picFrame.length === 4) {
+      const [x1, y1, x2, y2] = canvas.picFrame
+      const layerName = `$PIC_FRAME_${canvas.id.replace(/-/g, '_')}`
+      createBBox({
+        points: [
+          { x: x1, y: y1 },
+          { x: x2, y: y1 },
+          { x: x2, y: y2 },
+          { x: x1, y: y2 },
+        ],
+        color: '#FF6600',
+        layerName,
+      })
+      bboxCount++
+      console.log(`[DEBUG] BBox for "${canvas.name}":`, { x1, y1, x2, y2 })
+    }
+  }
+  if (bboxCount > 0) {
+    ElMessage.info(`已在画布渲染 ${bboxCount} 个 picFrame 边界框`)
+  }
+  return bboxCount
+}
 // ─────────────────────────────────────────────────────────────────────────────
 
 // File handling
@@ -722,6 +898,7 @@ async function handleCanvasReady() {
     const result: ProjectCanvasResponse = await getCanvas(store.projectId)
     canvasList.value = result.list
     dwg2dxfUrl.value = result.dwg2dxfUrl ?? ''
+    renderPicFrameBBoxes(result.list)
     ElMessage.success(`已加载 ${result.list.length} 张图纸`)
 
     // 算量流程完成后尝试加载工程量清单

@@ -9,11 +9,9 @@ import {
   AcCmColor,
   AcDbDatabase,
   AcDbLayerTableRecord,
-  AcDbLine,
   AcDbObjectId,
   AcDbPolyline,
-  AcGePoint2d,
-  AcGePoint3d
+  AcGePoint2d
 } from '@mlightcad/data-model'
 import { onScopeDispose } from 'vue'
 
@@ -30,8 +28,7 @@ export interface BBoxAnnotation {
 }
 
 interface BBoxData {
-  lineIds: AcDbObjectId[]
-  fillId: AcDbObjectId | null
+  polylineId: AcDbObjectId
 }
 
 class BBoxAnnotationManager {
@@ -113,33 +110,17 @@ class BBoxAnnotationManager {
     this.getOrCreateLayer(db, view, layerName)
     const acColor = this.parseColor(color)
 
-    const lineIds: AcDbObjectId[] = []
-
-    for (let i = 0; i < 4; i++) {
-      const start = points[i]
-      const end = points[(i + 1) % 4]
-      const line = new AcDbLine(
-        new AcGePoint3d(start.x, start.y, 0),
-        new AcGePoint3d(end.x, end.y, 0)
-      )
-      line.color = acColor
-      line.layer = layerName
-      db.tables.blockTable.modelSpace.appendEntity(line)
-      view.addEntity(line)
-      lineIds.push(line.objectId)
-    }
-
     const polyline = new AcDbPolyline()
     polyline.closed = true
     for (let i = 0; i < points.length; i++) {
       polyline.addVertexAt(i, new AcGePoint2d(points[i].x, points[i].y))
     }
+    polyline.color = acColor
     polyline.layer = layerName
     db.tables.blockTable.modelSpace.appendEntity(polyline)
     view.addEntity(polyline)
-    const fillId = polyline.objectId
 
-    this.bboxMap.set(layerName, { lineIds, fillId })
+    this.bboxMap.set(layerName, { polylineId: polyline.objectId })
     return true
   }
 
@@ -170,14 +151,8 @@ class BBoxAnnotationManager {
     if (!db) return false
     const data = this.bboxMap.get(layerName)
     if (!data) return false
-    for (const id of data.lineIds) {
-      const entity = db.tables.blockTable.getEntityById(id)
-      if (entity) entity.erase()
-    }
-    if (data.fillId) {
-      const fill = db.tables.blockTable.getEntityById(data.fillId)
-      if (fill) fill.erase()
-    }
+    const entity = db.tables.blockTable.getEntityById(data.polylineId)
+    if (entity) entity.erase()
     this.bboxMap.delete(layerName)
     return true
   }

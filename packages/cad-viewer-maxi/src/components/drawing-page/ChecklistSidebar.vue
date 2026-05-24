@@ -182,6 +182,8 @@ export interface BillNode {
   /** 关联的图元信息（由父组件补充） */
   elementId?: string
   coordinates?: { x: number; y: number }
+  /** 构件条数 */
+  count?: number
   /** 额外属性，展开后传给构件属性面板 */
   properties?: Record<string, string | number | boolean>
   children?: BillNode[]
