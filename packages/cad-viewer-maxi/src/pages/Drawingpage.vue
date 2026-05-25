@@ -280,6 +280,7 @@ let retryCount = 0
 let aborted = false
 let initLogTimer: ReturnType<typeof setTimeout> | null = null
 let componentIdentifyFinalCalled = false
+let canvasReadyCalled = false
 
 /** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
@@ -324,6 +325,7 @@ function startPolling(projectId: number) {
   aborted = false
   retryCount = 0
   componentIdentifyFinalCalled = false
+  canvasReadyCalled = false
   _poll(projectId)
 }
 
@@ -407,8 +409,9 @@ function applyStepUpdate(
     logs.value = arr2
   }
 
-  // drawing-split 完成时触发 getCanvas
-  if (stepId === 'drawing-split' && status === 'completed') {
+  // drawing-split 完成时触发 getCanvas（仅执行一次）
+  if (stepId === 'drawing-split' && status === 'completed' && !canvasReadyCalled) {
+    canvasReadyCalled = true
     handleCanvasReady()
   }
 }
