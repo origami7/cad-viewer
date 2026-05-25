@@ -12,9 +12,8 @@ export interface Message {
 }
 
 export interface Conversation {
-  id: string
+  id: number
   title: string
-  starred: boolean
   createdAt: Date
   updatedAt: Date
 }

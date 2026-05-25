@@ -139,22 +139,22 @@ function handleActionBtn(type: string) {
 async function handleSend(text: string) {
   if (!text.trim()) return
 
-  if (!hasConversation.value) {
-    // 首次发送：新建对话
+  const convId = props.conversations.activeConversationId.value
+  if (!convId) {
+    // 首次发送：新建对话（后端同时写入用户消息，AI回复也在后端）
     try {
       const conv = await props.conversations.startNewConversation('新对话')
       emit('conversation-created')
-      await props.conversations.sendUserMessage(conv.id, text)
+      // 重新加载消息（后端已写入 userRecord）
+      await props.conversations.loadMessages(conv.id)
     }
     catch (err) {
       ElMessage.error(err instanceof Error ? err.message : '创建对话失败')
     }
   }
   else {
-    // 继续对话
-    const convId = props.conversations.activeConversationId.value
-    if (!convId) return
-    await props.conversations.sendUserMessage(convId, text)
+    // 继续对话：后端写入后重新拉取
+    await props.conversations.loadMessages(convId)
   }
 
   inputText.value = ''

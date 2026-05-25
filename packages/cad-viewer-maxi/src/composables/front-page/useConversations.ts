@@ -1,46 +1,55 @@
 import { ref } from 'vue'
 import {
-  getConversationList,
   createConversation,
   deleteConversation,
-  toggleStarConversation,
-  getConversationMessages,
-  sendMessageStream,
-  type MessageRecord,
+  getConversationList,
+  getConversationDetail,
+  type ChatProjectRecord,
+  type UserRecord,
 } from '@/api/chatproject'
 import type { Message } from '@/types/conversation'
 
-function toMessage(record: MessageRecord): Message {
-  return {
-    id: record.id,
-    role: record.role,
-    content: record.content,
-    createdAt: new Date(record.createdAt),
+function toMessages(records: UserRecord[]): Message[] {
+  const messages: Message[] = []
+  for (const record of records) {
+    messages.push({
+      id: String(record.id),
+      role: 'user',
+      content: record.content,
+      createdAt: new Date(record.createTime),
+    })
+    if (record.answer) {
+      messages.push({
+        id: `ai-${record.id}`,
+        role: 'assistant',
+        content: record.answer,
+        createdAt: new Date(record.updateTime),
+      })
+    }
   }
+  return messages
 }
 
 export function useConversations() {
   const conversations = ref<{
-    id: string
+    id: number
     title: string
-    starred: boolean
     createdAt: Date
     updatedAt: Date
   }[]>([])
   const loadingList = ref(false)
-  const activeConversationId = ref<string | null>(null)
+  const activeConversationId = ref<number | null>(null)
   const activeMessages = ref<Message[]>([])
 
   async function loadList() {
     loadingList.value = true
     try {
-      const records = await getConversationList()
-      conversations.value = records.map((r) => ({
+      const records = await getConversationList({ pageSize: 100 })
+      conversations.value = records.map((r: ChatProjectRecord) => ({
         id: r.id,
         title: r.title,
-        starred: r.starred,
-        createdAt: new Date(r.createdAt),
-        updatedAt: new Date(r.updatedAt),
+        createdAt: new Date(r.createdTime),
+        updatedAt: new Date(r.updatedTime),
       }))
     }
     catch {
@@ -54,85 +63,36 @@ export function useConversations() {
   async function startNewConversation(title: string) {
     const record = await createConversation(title)
     const conv = {
-      id: record.id,
+      id: record.projectId,
       title: record.title,
-      starred: false,
-      createdAt: new Date(record.createdAt),
-      updatedAt: new Date(),
+      createdAt: new Date(record.createdTime),
+      updatedAt: new Date(record.updatedTime),
     }
     conversations.value.unshift(conv)
+    activeConversationId.value = conv.id
+    activeMessages.value = []
     return conv
   }
 
-  async function loadMessages(conversationId: string) {
+  async function loadMessages(conversationId: number) {
     activeConversationId.value = conversationId
     activeMessages.value = []
     try {
-      const records = await getConversationMessages(conversationId)
-      activeMessages.value = records.map(toMessage)
+      const detail = await getConversationDetail({ id: conversationId, pageSize: 50 })
+      activeMessages.value = toMessages(detail.userRecords.records)
     }
     catch {
       activeMessages.value = []
     }
   }
 
-  async function sendUserMessage(conversationId: string, content: string) {
-    const userMsg: Message = {
-      id: `tmp-${Date.now()}`,
-      role: 'user',
-      content,
-      createdAt: new Date(),
-    }
-    activeMessages.value.push(userMsg)
-
-    const aiMsg: Message = {
-      id: `loading-${Date.now()}`,
-      role: 'assistant',
-      content: '',
-      createdAt: new Date(),
-    }
-    activeMessages.value.push(aiMsg)
-
-    const conv = conversations.value.find((c) => c.id === conversationId)
-    if (conv && conv.title === '新对话') {
-      conv.title = content.slice(0, 20)
-    }
-
-    try {
-      await sendMessageStream(
-        { conversationId, content },
-        (chunk, done) => {
-          const lastMsg = activeMessages.value[activeMessages.value.length - 1]
-          if (done) {
-            lastMsg.id = `ai-${Date.now()}`
-          }
-          else {
-            lastMsg.content += chunk
-          }
-        },
-      )
-    }
-    catch (err) {
-      const lastMsg = activeMessages.value[activeMessages.value.length - 1]
-      lastMsg.content = err instanceof Error ? err.message : '请求失败，请重试'
-    }
-  }
-
-  async function removeConversation(id: string) {
+  async function removeConversation(id: number) {
     await deleteConversation(id)
     conversations.value = conversations.value.filter((c) => c.id !== id)
     if (activeConversationId.value === id) {
       activeConversationId.value = null
       activeMessages.value = []
     }
-  }
-
-  async function toggleStar(id: string) {
-    const conv = conversations.value.find((c) => c.id === id)
-    if (!conv) return
-    const newStarred = !conv.starred
-    await toggleStarConversation(id, newStarred)
-    conv.starred = newStarred
   }
 
   return {
@@ -143,8 +103,6 @@ export function useConversations() {
     loadList,
     startNewConversation,
     loadMessages,
-    sendUserMessage,
     removeConversation,
-    toggleStar,
   }
 }

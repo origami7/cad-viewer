@@ -139,7 +139,7 @@ const handleNavigate = (path: string) => {
 }
 
 const handleConversationSelect = (id: string) => {
-  qaConversations.loadMessages(id)
+  qaConversations.loadMessages(Number(id))
 }
 
 const handleConversationCreated = () => {

@@ -1,6 +1,5 @@
 <template>
   <div :class="['message-bubble', `bubble-${role}`]">
-    <!-- Avatar -->
     <div class="bubble-avatar">
       <div v-if="role === 'user'" class="avatar-user">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
@@ -14,16 +13,12 @@
       </div>
     </div>
 
-    <!-- Content -->
     <div class="bubble-content">
-      <!-- Loading: typing dots -->
       <div v-if="isLoading" class="typing-indicator">
         <span class="dot" />
         <span class="dot" />
         <span class="dot" />
       </div>
-
-      <!-- Text content -->
       <div v-else class="bubble-text" v-html="renderedContent" />
     </div>
   </div>
@@ -40,14 +35,13 @@ const props = defineProps<{
 
 const isLoading = computed(() => props.isLoading ?? false)
 
-const renderedContent = computed(() => {
-  // 简单的换行处理，避免 XSS
-  return props.content
+const renderedContent = computed(() =>
+  props.content
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br/>')
-})
+    .replace(/\n/g, '<br/>'),
+)
 </script>
 
 <style scoped>
@@ -127,7 +121,6 @@ const renderedContent = computed(() => {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 
-/* Typing dots */
 .typing-indicator {
   display: flex;
   align-items: center;

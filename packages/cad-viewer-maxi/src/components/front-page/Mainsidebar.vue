@@ -166,10 +166,10 @@ import { isLoggedIn, logout, user } from '@/store'
 const props = defineProps<{
   collapsed?: boolean
   qaConversations?: {
-    conversations: { value: { id: string; title: string; starred: boolean }[] }
-    activeConversationId?: { value: string | null }
-    loadMessages: (id: string) => void
-    removeConversation: (id: string) => Promise<void>
+    conversations: { value: { id: number; title: string }[] }
+    activeConversationId?: { value: number | null }
+    loadMessages: (id: number) => void
+    removeConversation: (id: number) => Promise<void>
   }
 }>()
 
@@ -301,15 +301,15 @@ const historyItems = computed(() => {
 const activeConvId = computed(() => props.qaConversations?.activeConversationId?.value ?? null)
 
 // QA 历史项点击：加载对话
-function handleHistoryItemClick(id: string) {
+function handleHistoryItemClick(id: string | number) {
   if (activeHistoryTab.value === 'qa') {
-    props.qaConversations?.loadMessages(id)
-    emit('qa-conversation-select', id)
+    props.qaConversations?.loadMessages(Number(id))
+    emit('qa-conversation-select', String(id))
   }
 }
 
 // QA 删除对话
-async function handleQaDelete(id: string) {
+async function handleQaDelete(id: string | number) {
   try {
     await ElMessageBox.confirm(
       '确定要删除该对话吗？删除后不可恢复。',
@@ -326,7 +326,7 @@ async function handleQaDelete(id: string) {
     return
   }
   try {
-    await props.qaConversations?.removeConversation(id)
+    await props.qaConversations?.removeConversation(Number(id))
     ElMessage.success('删除成功')
   }
   catch (err) {

@@ -7,7 +7,7 @@ function authHeaders(): Record<string, string> {
   return token ? { mtoken: token } : {}
 }
 
-// ─── Response types ────────────────────────────────────────────────────────────
+// ─── Response wrapper ──────────────────────────────────────────────────────────
 
 interface ApiResponse<T> {
   code: number
@@ -15,16 +15,18 @@ interface ApiResponse<T> {
   data: T | null
 }
 
-// ─── 创建对话 ────────────────────────────────────────────────────────────────
+// ─── 新增对话项目 ────────────────────────────────────────────────────────────
 
-export interface CreateConversationResponse {
-  id: string
+export interface ChatProjectResponse {
+  projectId: number
+  userId: number
   title: string
-  createdAt: string
+  createdTime: string
+  updatedTime: string
 }
 
-export async function createConversation(title: string): Promise<CreateConversationResponse> {
-  const response = await fetch(`${BASE_URL}/conversation/create`, {
+export async function createConversation(title: string): Promise<ChatProjectResponse> {
+  const response = await fetch(`${BASE_URL}/chatProject/create`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -34,42 +36,40 @@ export async function createConversation(title: string): Promise<CreateConversat
   })
 
   if (!response.ok) throw new Error(`网络错误: ${response.status}`)
-  const result: ApiResponse<CreateConversationResponse> = await response.json()
-  if (result.code !== 200 || !result.data) throw new Error(result.msg || '创建对话失败')
+  const result: ApiResponse<ChatProjectResponse> = await response.json()
+  if (result.code !== 200) throw new Error(result.msg || '创建对话失败')
+  if (!result.data) throw new Error('创建对话失败：无返回数据')
   return result.data
 }
 
-// ─── 查询对话列表 ────────────────────────────────────────────────────────────
+// ─── 更新对话项目 ────────────────────────────────────────────────────────────
 
-export interface ConversationRecord {
-  id: string
-  title: string
-  starred: boolean
-  createdAt: string
-  updatedAt: string
+export interface UpdateConversationParams {
+  id: number
+  title?: string
 }
 
-export async function getConversationList(): Promise<ConversationRecord[]> {
-  try {
-    const response = await fetch(`${BASE_URL}/conversation/list`, {
-      method: 'GET',
-      headers: { ...authHeaders() },
-    })
-    if (!response.ok) throw new Error(`网络错误: ${response.status}`)
-    const result: ApiResponse<ConversationRecord[]> = await response.json()
-    if (result.code !== 200) throw new Error(result.msg || '获取对话列表失败')
-    return result.data ?? []
-  }
-  catch {
-    // 接口未实现时返回空列表，不影响页面渲染
-    return []
-  }
+export async function updateConversation(params: UpdateConversationParams): Promise<ChatProjectResponse> {
+  const response = await fetch(`${BASE_URL}/chatProject/update`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(params),
+  })
+
+  if (!response.ok) throw new Error(`网络错误: ${response.status}`)
+  const result: ApiResponse<ChatProjectResponse> = await response.json()
+  if (result.code !== 200) throw new Error(result.msg || '更新对话失败')
+  if (!result.data) throw new Error('更新对话失败：无返回数据')
+  return result.data
 }
 
-// ─── 删除对话 ────────────────────────────────────────────────────────────────
+// ─── 删除对话项目 ────────────────────────────────────────────────────────────
 
-export async function deleteConversation(id: string): Promise<void> {
-  const response = await fetch(`${BASE_URL}/conversation/delete`, {
+export async function deleteConversation(id: number): Promise<void> {
+  const response = await fetch(`${BASE_URL}/chatProject/delete`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -77,136 +77,108 @@ export async function deleteConversation(id: string): Promise<void> {
     },
     body: JSON.stringify({ id }),
   })
+
   if (!response.ok) throw new Error(`网络错误: ${response.status}`)
   const result: ApiResponse<null> = await response.json()
   if (result.code !== 200) throw new Error(result.msg || '删除对话失败')
 }
 
-// ─── 收藏/取消收藏对话 ───────────────────────────────────────────────────────
+// ─── 查询对话项目列表 ────────────────────────────────────────────────────────
 
-export async function toggleStarConversation(id: string, starred: boolean): Promise<void> {
-  const response = await fetch(`${BASE_URL}/conversation/star`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders(),
-    },
-    body: JSON.stringify({ id, starred }),
-  })
-  if (!response.ok) throw new Error(`网络错误: ${response.status}`)
-  const result: ApiResponse<null> = await response.json()
-  if (result.code !== 200) throw new Error(result.msg || '操作失败')
+export interface ChatProjectRecord {
+  id: number
+  userId: number
+  title: string
+  createdTime: string
+  updatedTime: string
 }
 
-// ─── 查询历史消息 ────────────────────────────────────────────────────────────
-
-export interface MessageRecord {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  createdAt: string
+export interface ChatProjectListParams {
+  pageNum?: number
+  pageSize?: number
 }
 
-export async function getConversationMessages(conversationId: string): Promise<MessageRecord[]> {
+export interface ChatProjectListResponse {
+  records: ChatProjectRecord[]
+  total: number
+  size: number
+  current: number
+  pages: number
+}
+
+export async function getConversationList(
+  params: ChatProjectListParams = {},
+): Promise<ChatProjectRecord[]> {
   try {
-    const params = new URLSearchParams({ conversationId })
-    const response = await fetch(`${BASE_URL}/conversation/messages?${params}`, {
-      method: 'GET',
-      headers: { ...authHeaders() },
+    const response = await fetch(`${BASE_URL}/chatProject/list`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({
+        pageNum: params.pageNum ?? 1,
+        pageSize: params.pageSize ?? 10,
+      }),
     })
+
     if (!response.ok) throw new Error(`网络错误: ${response.status}`)
-    const result: ApiResponse<MessageRecord[]> = await response.json()
-    if (result.code !== 200) throw new Error(result.msg || '获取消息历史失败')
-    return result.data ?? []
+    const result: ApiResponse<ChatProjectListResponse> = await response.json()
+    if (result.code !== 200) throw new Error(result.msg || '获取对话列表失败')
+    return result.data?.records ?? []
   }
   catch {
     return []
   }
 }
 
-// ─── 发送消息（流式 / 非流式）────────────────────────────────────────────────
+// ─── 查询对话项目详情（含消息记录）───────────────────────────────────────────
 
-export interface SendMessageParams {
-  conversationId: string
+export interface UserRecord {
+  id: number
+  buzTaskId: string
+  taskType: number
+  taskStatus: number
   content: string
+  answer: string
+  projectId: number
+  createTime: string
+  updateTime: string
 }
 
-export interface SendMessageResponse {
-  id: string
-  content: string
-  createdAt: string
+export interface ChatProjectDetailResponse extends ChatProjectResponse {
+  userRecords: {
+    records: UserRecord[]
+    total: number
+    size: number
+    current: number
+  }
 }
 
-export async function sendMessage(params: SendMessageParams): Promise<SendMessageResponse> {
-  const response = await fetch(`${BASE_URL}/conversation/send`, {
+export interface GetConversationDetailParams {
+  id: number
+  pageNum?: number
+  pageSize?: number
+}
+
+export async function getConversationDetail(
+  params: GetConversationDetailParams,
+): Promise<ChatProjectDetailResponse> {
+  const response = await fetch(`${BASE_URL}/chatProject/get`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...authHeaders(),
     },
-    body: JSON.stringify(params),
+    body: JSON.stringify({
+      id: params.id,
+      pageNum: params.pageNum ?? 1,
+      pageSize: params.pageSize ?? 50,
+    }),
   })
 
   if (!response.ok) throw new Error(`网络错误: ${response.status}`)
-  const result: ApiResponse<SendMessageResponse> = await response.json()
-  if (result.code !== 200 || !result.data) throw new Error(result.msg || '发送消息失败')
+  const result: ApiResponse<ChatProjectDetailResponse> = await response.json()
+  if (result.code !== 200 || !result.data) throw new Error(result.msg || '获取对话详情失败')
   return result.data
-}
-
-// ─── 流式发送消息 ────────────────────────────────────────────────────────────
-
-export type StreamChunkHandler = (content: string, done: boolean) => void
-
-export async function sendMessageStream(
-  params: SendMessageParams,
-  onChunk: StreamChunkHandler,
-): Promise<void> {
-  const response = await fetch(`${BASE_URL}/conversation/send-stream`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders(),
-    },
-    body: JSON.stringify(params),
-  })
-
-  if (!response.ok) throw new Error(`网络错误: ${response.status}`)
-
-  const reader = response.body?.getReader()
-  if (!reader) throw new Error('无法读取响应流')
-
-  const decoder = new TextDecoder()
-  let buffer = ''
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) {
-        if (buffer) onChunk(buffer, false)
-        onChunk('', true)
-        break
-      }
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const raw = line.slice(6).trim()
-          if (!raw || raw === '[DONE]') continue
-          try {
-            const parsed = JSON.parse(raw)
-            if (parsed.content !== undefined) {
-              onChunk(parsed.content, false)
-            }
-          }
-          catch {
-            onChunk(line.slice(6), false)
-          }
-        }
-      }
-    }
-  }
-  finally {
-    reader.releaseLock()
-  }
 }
