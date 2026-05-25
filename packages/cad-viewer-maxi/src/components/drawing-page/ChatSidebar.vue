@@ -217,6 +217,22 @@
                   </div>
                 </div>
               </div>
+
+              <!-- 全流程完成 → 操作入口 -->
+              <div v-if="allStepsCompleted" class="action-panel">
+                <button class="action-btn" @click="emit('ai-fix')">
+                  <span>AI识别修改提示</span>
+                  <el-icon><ArrowRight /></el-icon>
+                </button>
+                <button class="action-btn" @click="emit('export-bill')">
+                  <span>生成工程量清单</span>
+                  <el-icon><ArrowRight /></el-icon>
+                </button>
+                <button class="action-btn" @click="emit('export-bim')">
+                  <span>生成BIM模型</span>
+                  <el-icon><ArrowRight /></el-icon>
+                </button>
+              </div>
             </div>
           </template>
 
@@ -330,6 +346,9 @@ const emit = defineEmits<{
   'upload': []
   'remove-file': []
   'update:inputText': [value: string]
+  'ai-fix': []
+  'export-bill': []
+  'export-bim': []
 }>()
 
 // ─── Fixed 5-step plan ───────────────────────────────────────────────────────
@@ -353,6 +372,11 @@ const resolvedRows = computed(() =>
 
 const activeStepIndex = computed(() =>
   resolvedRows.value.findIndex((s) => s.status === 'running'),
+)
+
+/** 所有步骤都已完成 */
+const allStepsCompleted = computed(() =>
+  resolvedRows.value.every((s) => s.status === 'completed'),
 )
 
 const overallPercentage = computed(() => {
@@ -921,4 +945,48 @@ watch(
   box-shadow: 0 2px 6px rgba(55, 97, 255, 0.25);
 }
 .send-btn .el-icon { margin-right: 6px; }
+
+/* ── 全流程完成 → 操作入口 ──────────────────────────────────────────────── */
+.action-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  background: #f8faff;
+  border: 1px solid #d0e4ff;
+  border-radius: 10px;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 14px;
+  background: #ffffff;
+  border: 1px solid #d9e4ff;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.action-btn:hover {
+  background: #3761ff;
+  border-color: #3761ff;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(55, 97, 255, 0.25);
+}
+
+.action-btn:hover .el-icon {
+  transform: translateX(2px);
+}
+
+.action-btn .el-icon {
+  font-size: 14px;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
 </style>
