@@ -40,6 +40,7 @@
     "@univerjs/docs-ui": "^0.24.0",
     "@univerjs/facade": "^0.5.5",
     "@univerjs/presets": "^0.24.0",
+    "@univerjs/preset-sheets-core": "^0.24.0",
     "@univerjs/sheets": "^0.24.0",
     "@univerjs/sheets-formula": "^0.24.0",
     "@univerjs/sheets-ui": "^0.24.0",

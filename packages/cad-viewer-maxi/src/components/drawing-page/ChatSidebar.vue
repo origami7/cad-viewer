@@ -257,16 +257,25 @@
                   {{ msg.qtoCard.subtitle }}
                 </div>
               </div>
-              <a
-                :href="msg.qtoCard.excelUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="qto-card__download"
-                :download="msg.qtoCard.title"
-              >
-                <el-icon><Download /></el-icon>
-                下载
-              </a>
+              <div class="qto-card__actions">
+                <button
+                  class="qto-card__view-btn"
+                  @click="emit('open-excel', msg.qtoCard!.excelUrl, msg.qtoCard!.title)"
+                >
+                  <el-icon><View /></el-icon>
+                  查看
+                </button>
+                <a
+                  :href="msg.qtoCard.excelUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="qto-card__download"
+                  :download="msg.qtoCard.title"
+                >
+                  <el-icon><Download /></el-icon>
+                  下载
+                </a>
+              </div>
             </div>
           </template>
 
@@ -335,6 +344,7 @@ import {
   Loading,
   Paperclip,
   Promotion,
+  View,
 } from '@element-plus/icons-vue'
 
 // ─── Message types ───────────────────────────────────────────────────────────
@@ -393,6 +403,8 @@ const props = defineProps<{
   inputFile: File | null
   /** 正在生成工程量清单（按钮 loading 状态） */
   generatingBill: boolean
+  /** 当前可用的工程量清单 Excel 地址（来自最新生成结果） */
+  excelUrl: string
 }>()
 
 const emit = defineEmits<{
@@ -404,6 +416,8 @@ const emit = defineEmits<{
   'ai-fix': []
   'export-bill': []
   'export-bim': []
+  /** 打开 Excel 查看弹窗 */
+  'open-excel': [url: string, title?: string]
 }>()
 
 // ─── Fixed 5-step plan ───────────────────────────────────────────────────────
@@ -1163,22 +1177,51 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-.qto-card__download {
+.qto-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.qto-card__view-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 6px 12px;
   background-color: #3761ff;
   color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s;
+}
+
+.qto-card__view-btn:hover {
+  background-color: #2b4dff;
+}
+
+.qto-card__download {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background-color: #e8eeff;
+  color: #3761ff;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
   flex-shrink: 0;
   transition: background-color 0.2s;
+  border: 1px solid #3761ff;
 }
 
 .qto-card__download:hover {
-  background-color: #2b4dff;
+  background-color: #3761ff;
+  color: #ffffff;
 }
 </style>

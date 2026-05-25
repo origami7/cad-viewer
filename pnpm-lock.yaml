@@ -299,6 +299,9 @@ importers:
       '@univerjs/facade':
         specifier: ^0.5.5
         version: 0.5.5(@grpc/grpc-js@1.14.4)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(rxjs@7.8.2)(typescript@5.9.3)
+      '@univerjs/preset-sheets-core':
+        specifier: ^0.24.0
+        version: 0.24.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(rxjs@7.8.2)
       '@univerjs/presets':
         specifier: ^0.24.0
         version: 0.24.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(rxjs@7.8.2)

@@ -14,6 +14,19 @@ export default defineConfig(({ command, mode }) => {
       find: /^@mlightcad\/(svg-renderer|three-renderer|cad-simple-viewer|cad-viewer)$/,
       replacement: resolve(__dirname, '../$1/src')
     })
+    // Univer packages use non-standard sub-path imports that Vite can't resolve
+    aliases.push({
+      find: '@univerjs/preset-sheets-core/lib/index.css',
+      replacement: resolve(__dirname, 'node_modules/@univerjs/preset-sheets-core/lib/index.css'),
+    })
+    aliases.push({
+      find: '@univerjs/preset-sheets-core/locales/en-US',
+      replacement: resolve(__dirname, 'node_modules/@univerjs/preset-sheets-core/lib/locales/en-US.js'),
+    })
+    aliases.push({
+      find: '@univerjs/preset-sheets-core/locales/zh-CN',
+      replacement: resolve(__dirname, 'node_modules/@univerjs/preset-sheets-core/lib/locales/zh-CN.js'),
+    })
   }
 
   const plugins = [

@@ -8,12 +8,14 @@
       :input-text="inputText"
       :input-file="inputFile"
       :generating-bill="generatingBill"
+      :excel-url="latestExcelUrl"
       @back="handleBack"
       @send="handleSend"
       @upload="handleUploadClick"
       @remove-file="handleRemoveFile"
       @update:input-text="inputText = $event"
       @export-bill="handleExportBill"
+      @open-excel="openExcelViewer"
     />
 
     <!-- 中间：工程量清单侧边栏 -->
@@ -69,6 +71,14 @@
         </el-button>
       </div>
     </div>
+
+    <!-- Excel 查看弹窗（叠加在 CAD 上方） -->
+    <ExcelViewerModal
+      v-if="excelViewerVisible"
+      :excel-url="excelViewerUrl"
+      :title="excelViewerTitle"
+      @close="closeExcelViewer"
+    />
   </div>
 </template>
 
@@ -86,6 +96,7 @@ import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
 import ChecklistSidebar, {
   type BillNode,
 } from '../components/drawing-page/ChecklistSidebar.vue'
+import ExcelViewerModal from '../components/drawing-page/ExcelViewerModal.vue'
 import type {
   CalculationStep,
   ChatMessage,
@@ -126,6 +137,24 @@ const testId = ref(90)
 /** 正在生成工程量清单（按钮 loading + 轮询中） */
 const generatingBill = ref(false)
 let qtoPollTimer: ReturnType<typeof setTimeout> | null = null
+
+// ─── Excel 查看弹窗状态 ─────────────────────────────────────────────────
+const excelViewerVisible = ref(false)
+const excelViewerUrl = ref('')
+const excelViewerTitle = ref('')
+const latestExcelUrl = ref('')
+
+function openExcelViewer(url: string, title?: string) {
+  excelViewerUrl.value = url
+  excelViewerTitle.value = title ?? '工程量清单'
+  excelViewerVisible.value = true
+}
+
+function closeExcelViewer() {
+  excelViewerVisible.value = false
+  excelViewerUrl.value = ''
+  excelViewerTitle.value = ''
+}
 
 // ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
 const billTree = ref<BillNode[]>([])
@@ -906,13 +935,14 @@ async function pollQtoUntilDone(projectId: number) {
     if (detail.qtoStatus === 1) {
       // 成功
       if (detail.mainBillExcelUrl) {
+        latestExcelUrl.value = detail.mainBillExcelUrl
         messages.value.push({
           role: 'ai',
           text: '',
           qtoCard: {
             title: detail.mainBill ?? '工程量清单',
             excelUrl: detail.mainBillExcelUrl,
-            subtitle: '已生成工程量清单，点击下载 Excel 文件',
+            subtitle: '已生成工程量清单，点击查看或下载 Excel 文件',
           },
         })
         ElMessage.success('工程量清单生成成功')
