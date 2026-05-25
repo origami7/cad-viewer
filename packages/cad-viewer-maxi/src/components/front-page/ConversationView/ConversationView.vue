@@ -2,14 +2,24 @@
   <div ref="scrollRoot" class="conversation-view" @scroll="handleScroll">
     <div class="messages-list">
       <TransitionGroup name="bubble">
-        <div v-for="(msg, index) in messages" :key="msg.id" class="message-row">
+        <div v-for="msg in messages" :key="msg.id" class="message-row">
           <MessageBubble
             :role="msg.role"
             :content="msg.content"
-            :is-loading="isLoadingMsg(msg, index)"
+            :is-loading="false"
           />
         </div>
       </TransitionGroup>
+
+      <!-- AI 等待中：打字指示器 -->
+      <div v-if="sending && messages.length > 0 && messages[messages.length - 1].role === 'user'" class="message-row">
+        <MessageBubble role="assistant" content="" :is-loading="true" />
+      </div>
+
+      <!-- 首次消息等待中 -->
+      <div v-if="sending && messages.length === 0" class="message-row">
+        <MessageBubble role="assistant" content="" :is-loading="true" />
+      </div>
 
       <!-- Scroll to bottom button -->
       <Transition name="fade">
@@ -30,16 +40,12 @@ import type { Message } from '@/types/conversation'
 
 const props = defineProps<{
   messages: Message[]
+  sending?: boolean
 }>()
 
 const scrollRoot = ref<HTMLElement | null>(null)
 const showScrollBtn = ref(false)
 
-const isLoadingMsg = (msg: Message, _index: number) => {
-  return msg.id.startsWith('loading-')
-}
-
-// Auto-scroll to bottom when messages change
 const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
   nextTick(() => {
     if (!scrollRoot.value) return
@@ -61,15 +67,6 @@ watch(
     }
     else {
       showScrollBtn.value = true
-    }
-  },
-)
-
-watch(
-  () => props.messages[props.messages.length - 1]?.id,
-  () => {
-    if (props.messages[props.messages.length - 1]?.id.startsWith('loading-')) {
-      scrollToBottom('smooth')
     }
   },
 )
@@ -120,7 +117,6 @@ function handleScroll() {
   margin-right: auto;
 }
 
-/* Scroll to bottom button */
 .scroll-bottom-btn {
   position: sticky;
   bottom: 8px;
@@ -146,7 +142,6 @@ function handleScroll() {
   transform: translateY(-1px);
 }
 
-/* Bubble enter/leave transitions */
 .bubble-enter-active {
   transition: all 0.25s ease;
 }
@@ -162,7 +157,6 @@ function handleScroll() {
   transform: translateY(-4px);
 }
 
-/* Fade transition */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;

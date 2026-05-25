@@ -168,6 +168,7 @@ const props = defineProps<{
   qaConversations?: {
     conversations: { value: { id: number; title: string }[] }
     activeConversationId?: { value: number | null }
+    loadList: () => void
     loadMessages: (id: number) => void
     removeConversation: (id: number) => Promise<void>
   }
@@ -384,6 +385,9 @@ watch(
       projectRecords.value = []
       projectHasMore.value = true
       loadProjectList()
+    }
+    else if (path === '/qa') {
+      props.qaConversations?.loadList()
     }
   }
 )

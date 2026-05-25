@@ -42,7 +42,7 @@
 
         <!-- 对话视图 -->
         <div v-else key="conversation" class="conversation-wrapper">
-          <ConversationView :messages="messages" />
+          <ConversationView :messages="messages" :sending="sending" />
 
           <!-- 对话视图中的输入框 -->
           <ChatInputArea
@@ -103,6 +103,7 @@ const inputText = ref('')
 
 const hasConversation = computed(() => props.conversations.activeMessages.value.length > 0)
 const messages = computed(() => props.conversations.activeMessages.value)
+const sending = computed(() => props.conversations.sending.value)
 
 const qaCards: FeatureCard[] = [
   {
@@ -139,22 +140,11 @@ function handleActionBtn(type: string) {
 async function handleSend(text: string) {
   if (!text.trim()) return
 
-  const convId = props.conversations.activeConversationId.value
-  if (!convId) {
-    // 首次发送：新建对话（后端同时写入用户消息，AI回复也在后端）
-    try {
-      const conv = await props.conversations.startNewConversation('新对话')
-      emit('conversation-created')
-      // 重新加载消息（后端已写入 userRecord）
-      await props.conversations.loadMessages(conv.id)
-    }
-    catch (err) {
-      ElMessage.error(err instanceof Error ? err.message : '创建对话失败')
-    }
+  try {
+    await props.conversations.sendMessage(text)
   }
-  else {
-    // 继续对话：后端写入后重新拉取
-    await props.conversations.loadMessages(convId)
+  catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '发送失败')
   }
 
   inputText.value = ''

@@ -118,7 +118,7 @@ export async function getConversationList(
       },
       body: JSON.stringify({
         pageNum: params.pageNum ?? 1,
-        pageSize: params.pageSize ?? 10,
+        pageSize: params.pageSize ?? 5,
       }),
     })
 
