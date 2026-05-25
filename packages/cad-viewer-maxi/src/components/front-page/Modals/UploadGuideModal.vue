@@ -15,11 +15,13 @@
             <div class="form-group">
               <label class="form-label">项目类型</label>
               <div class="checkbox-group">
-                <label v-for="type in projectTypes" :key="type.value" class="checkbox-item">
+                <label v-for="type in projectTypes" :key="type.value" class="checkbox-item" :class="{ 'checkbox-item--disabled': !type.enabled }">
                   <input
                     v-model="localConfig.projectTypes"
                     type="checkbox"
                     :value="type.value"
+                    :disabled="!type.enabled"
+                    @change="handleProjectTypeChange(type, $event)"
                   />
                   <span class="checkbox-text">{{ type.label }}</span>
                 </label>
@@ -66,8 +68,8 @@
                   <span class="radio-text">简约模式：快速出量</span>
                 </label>
                 <label class="radio-item">
-                  <input v-model="localConfig.measurementMode" type="radio" value="专业模式：精准出量" />
-                  <span class="radio-text">专业模式：精准出量</span>
+                  <input v-model="localConfig.measurementMode" type="radio" value="专业模式：精准出量" disabled />
+                  <span class="radio-text radio-text--disabled">专业模式：精准出量</span>
                 </label>
               </div>
             </div>
@@ -87,7 +89,12 @@ import { computed, reactive, toRef, watch } from 'vue'
 import type { DictItem } from '@/api/dict'
 import { PROJECT_TYPES } from '@/composables/front-page/useUploadFlow'
 
-const projectTypes = PROJECT_TYPES
+const projectTypes = computed(() =>
+  PROJECT_TYPES.map((type) => ({
+    ...type,
+    enabled: type.value === '消防工程',
+  })),
+)
 
 const props = defineProps<{
   visible: boolean
@@ -135,6 +142,13 @@ const isFormValid = computed(() =>
   localConfig.listLibraryId > 0 &&
   localConfig.quotaLibraryId > 0,
 )
+
+const handleProjectTypeChange = (type: (typeof projectTypes.value)[number], event: Event) => {
+  const checked = (event.target as HTMLInputElement).checked
+  if (!checked && type.value === '消防工程') {
+    localConfig.projectTypes.push('消防工程')
+  }
+}
 
 watch(
   () => props.visible,
@@ -285,6 +299,11 @@ const handleCancel = () => {
   cursor: pointer;
 }
 
+.checkbox-item--disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .checkbox-item input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
@@ -366,6 +385,11 @@ const handleCancel = () => {
 .radio-text {
   font-size: 0.875rem;
   color: #374151;
+}
+
+.radio-text--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .modal-footer {

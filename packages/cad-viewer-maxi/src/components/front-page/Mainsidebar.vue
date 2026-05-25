@@ -29,7 +29,7 @@
           <li
             v-for="(item, index) in navItems"
             :key="index"
-            :class="['nav-item', { active: item.active }]"
+            :class="['nav-item', { active: item.active, 'nav-item--disabled': item.disabled }]"
             :title="item.title"
             @click="handleNavClick(index)"
           >
@@ -191,7 +191,7 @@ const toggleCollapse = () => {
 const navItems = ref([
   { title: '消防工程算量', icon: markRaw(Odometer), active: true, path: '/quantity' },
   { title: '算量知识问答', icon: markRaw(QuestionFilled), active: false, path: '/qa' },
-  { title: 'BIM模型生成', icon: markRaw(Box), active: false, path: '/bim' }
+  { title: 'BIM模型生成', icon: markRaw(Box), active: false, path: '/bim', disabled: true }
 ])
 
 // 当前历史标签页 - 由导航菜单 active 状态推导
@@ -254,6 +254,9 @@ watch(() => user.id, (id) => {
 const handleNavClick = (index: number) => {
   if (!isLoggedIn.value) {
     emit('login')
+    return
+  }
+  if (navItems.value[index].disabled) {
     return
   }
   navItems.value.forEach((item, i) => {
@@ -541,6 +544,12 @@ function handleHistoryScroll(e: Event) {
   background-color: #f0f0f0;
   color: #1a1a1a;
   font-weight: 500;
+}
+
+.nav-item--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .nav-icon {
