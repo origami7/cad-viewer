@@ -1,5 +1,8 @@
 <template>
-  <div class="chat-sidebar">
+  <div class="chat-sidebar" :class="{ 'chat-sidebar--dragging': isDragging }" :style="{ width: sidebarWidth + 'px' }">
+    <!-- 全局透明遮罩层（拖拽时激活，防止 canvas 等元素吞噬事件） -->
+    <div v-if="isDragging" class="resize-overlay" />
+
     <!-- 侧边栏顶部操作条 -->
     <div class="sidebar-header">
       <el-icon class="back-btn" @click="emit('back')">
@@ -310,12 +313,18 @@
           </div>
         </div>
       </div>
+
+      <!-- 拖拽手柄 -->
+      <div
+        class="resize-handle"
+        @mousedown.prevent="onResizeStart"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   ArrowRight,
   Back,
@@ -509,8 +518,6 @@ function toggleStep(index: number) {
 }
 
 /** 监听 steps 变化，自动展开/收起步骤面板 */
-import { watch } from 'vue'
-
 watch(
   () => props.steps.map((s) => s.status),
   (newStatuses, oldStatuses) => {
@@ -536,12 +543,50 @@ watch(
   },
   { deep: true },
 )
+
+// ─── 拖拽调整宽度 ───────────────────────────────────────────────────────────
+
+const MIN_WIDTH = 300
+const MAX_WIDTH = 800
+const INIT_WIDTH = 380
+
+const sidebarWidth = ref(INIT_WIDTH)
+const isDragging = ref(false)
+
+let startX = 0
+let startWidth = 0
+
+function onResizeStart(e: MouseEvent) {
+  isDragging.value = true
+  startX = e.clientX
+  startWidth = sidebarWidth.value
+
+  document.addEventListener('mousemove', onResizeMove)
+  document.addEventListener('mouseup', onResizeEnd)
+}
+
+function onResizeMove(e: MouseEvent) {
+  const delta = e.clientX - startX
+  const newWidth = startWidth + delta
+  sidebarWidth.value = Math.min(Math.max(newWidth, MIN_WIDTH), MAX_WIDTH)
+}
+
+function onResizeEnd() {
+  isDragging.value = false
+  document.removeEventListener('mousemove', onResizeMove)
+  document.removeEventListener('mouseup', onResizeEnd)
+}
+
+/** 防御性清理：防止拖拽中组件被卸载导致事件泄漏 */
+onUnmounted(() => {
+  document.removeEventListener('mousemove', onResizeMove)
+  document.removeEventListener('mouseup', onResizeEnd)
+})
 </script>
 
 <style scoped>
 /* ── 侧边栏基础 ─────────────────────────────────────────────────────────── */
 .chat-sidebar {
-  width: 380px;
   height: 100vh;
   background-color: #ffffff;
   border-right: 1px solid #e8e8e8;
@@ -549,6 +594,39 @@ watch(
   flex-direction: column;
   z-index: 100;
   flex-shrink: 0;
+  position: relative;
+}
+
+/* 拖拽期间临时禁用 transition，避免卡顿 */
+.chat-sidebar--dragging {
+  transition: width 0s !important;
+}
+
+/* 透明遮罩层：覆盖全局，保证拖拽事件不被 canvas 等吞噬 */
+.resize-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  cursor: ew-resize;
+  background: transparent;
+  user-select: none;
+}
+
+/* 拖拽手柄 */
+.resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  width: 4px;
+  height: 100%;
+  cursor: ew-resize;
+  z-index: 101;
+  border-radius: 2px;
+  transition: background-color 0.2s;
+}
+
+.resize-handle:hover {
+  background-color: #3761ff;
 }
 
 .sidebar-header {

@@ -402,6 +402,10 @@ function handleHistoryScroll(e: Event) {
     loadProjectList()
   }
 }
+
+defineExpose({
+  loadProjectList,
+})
 </script>
 
 <style scoped>

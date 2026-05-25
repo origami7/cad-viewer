@@ -9,12 +9,14 @@
         <!-- 上传页：侧边栏 + 上传内容 -->
         <div v-if="!store.selectedFile" key="frontpage" class="upload-screen">
           <Mainsidebar
+            ref="mainsidebarRef"
             v-model:collapsed="sidebarCollapsed"
             :qa-conversations="qaConversations"
             @navigate="handleNavigate"
             @new-project="handleNewProject"
             @login="handleLogin"
             @qa-conversation-select="handleConversationSelect"
+            @refresh-list="handleRefreshProjectList"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
@@ -33,12 +35,14 @@
       <template v-else>
         <div v-if="!store.selectedFile" class="upload-screen">
           <Mainsidebar
+            ref="mainsidebarRef"
             v-model:collapsed="sidebarCollapsed"
             :qa-conversations="qaConversations"
             @navigate="handleNavigate"
             @new-project="handleNewProject"
             @login="handleLogin"
             @qa-conversation-select="handleConversationSelect"
+            @refresh-list="handleRefreshProjectList"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
@@ -58,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
@@ -79,6 +83,7 @@ const showOfficial = computed(() => route.path === '/official')
 const showTransition = ref(false)
 const sidebarCollapsed = ref(false)
 const loginModalVisible = ref(false)
+const mainsidebarRef = ref<InstanceType<typeof Mainsidebar> | null>(null)
 
 // ─── 知识问答对话状态（跨 Mainsidebar / QaFrontpage 共享） ──────────────────────
 const qaConversations = useConversations()
@@ -182,6 +187,14 @@ const handleBack = () => {
   store.selectedFile = null
   store.projectId = null
   store.projectName = ''
+  handleRefreshProjectList()
+}
+
+const handleRefreshProjectList = () => {
+  // defer 确保 Mainsidebar 完成 DOM 挂载后再调用
+  nextTick(() => {
+    mainsidebarRef.value?.loadProjectList()
+  })
 }
 
 const handleNewProject = () => {
