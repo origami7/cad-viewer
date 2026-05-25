@@ -6,7 +6,6 @@ export const store = reactive<{
   inputText: string
   uploadingOss: boolean
   uploadError: string | null
-  ossUrl: string | null
   projectId: number | null
   projectName: string
 }>({
@@ -14,7 +13,6 @@ export const store = reactive<{
   inputText: '',
   uploadingOss: false,
   uploadError: null,
-  ossUrl: null,
   projectId: null,
   projectName: '',
 })
@@ -54,7 +52,6 @@ export function logout() {
   store.inputText = ''
   store.uploadingOss = false
   store.uploadError = null
-  store.ossUrl = null
   store.projectId = null
   store.projectName = ''
   persistToken('')

@@ -46,8 +46,6 @@
 <script setup lang="ts">
 import { Promotion } from '@element-plus/icons-vue'
 import { Paperclip } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { isLoggedIn } from '@/store'
 
 const props = defineProps<{
   modelValue: string
@@ -67,14 +65,6 @@ function handleRemoveFile() {
 }
 
 function handleSend() {
-  if (!isLoggedIn.value) {
-    ElMessage.warning('请先登录')
-    return
-  }
-  if (!props.selectedFile) {
-    ElMessage.warning('请上传图纸文件')
-    return
-  }
   emit('send', props.modelValue, props.selectedFile)
 }
 </script>

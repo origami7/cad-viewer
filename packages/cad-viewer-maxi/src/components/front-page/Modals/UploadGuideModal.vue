@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="modal-fade">
-      <div v-if="localVisible" class="modal-overlay">
+      <div v-if="localVisible" class="modal-overlay" @click.self="handleCancel">
         <div class="modal-content">
           <div class="modal-header">
             <h2 class="modal-title">算量参数设置</h2>
@@ -83,26 +83,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, toRef, watch, ref, onMounted, computed } from 'vue'
-import { getDictList } from '../../../api/dict'
-import type { DictItem } from '../../../api/dict'
+import { computed, reactive, toRef, watch } from 'vue'
+import type { DictItem } from '@/api/dict'
+import { PROJECT_TYPES } from '@/composables/front-page/useUploadFlow'
 
-const projectTypes = [
-  { label: '消防工程', value: '消防工程' },
-  { label: '给排水工程', value: '给排水工程' },
-  { label: '电气工程', value: '电气工程' },
-  { label: '通风空调工程', value: '通风空调工程' },
-]
-
-const regions = ref<DictItem[]>([])
-const calculationRules = ref<DictItem[]>([])
-const listLibraries = ref<DictItem[]>([])
-const quotaLibraries = ref<DictItem[]>([])
-
-const loadingRegions = ref(false)
-const loadingCalculationRules = ref(false)
-const loadingListLibraries = ref(false)
-const loadingQuotaLibraries = ref(false)
+const projectTypes = PROJECT_TYPES
 
 const props = defineProps<{
   visible: boolean
@@ -114,15 +99,25 @@ const props = defineProps<{
     quotaLibraryId: number
     measurementMode: string
   }
+  regions: DictItem[]
+  calculationRules: DictItem[]
+  listLibraries: DictItem[]
+  quotaLibraries: DictItem[]
+  loadingRegions: boolean
+  loadingCalculationRules: boolean
+  loadingListLibraries: boolean
+  loadingQuotaLibraries: boolean
 }>()
-
-const localVisible = toRef(props, 'visible')
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
+  'update:modelValue': [value: typeof props.modelValue]
   confirm: [config: typeof props.modelValue]
   cancel: []
+  'region-change': [regionId: number]
 }>()
+
+const localVisible = toRef(props, 'visible')
 
 const localConfig = reactive({
   projectTypes: ['消防工程'] as string[],
@@ -152,52 +147,10 @@ watch(
 
 watch(
   () => localConfig.regionId,
-  async (newRegionId) => {
-    if (!newRegionId) {
-      calculationRules.value = []
-      listLibraries.value = []
-      quotaLibraries.value = []
-      localConfig.calculationRuleId = 0
-      localConfig.listLibraryId = 0
-      localConfig.quotaLibraryId = 0
-      return
-    }
-
-    loadingCalculationRules.value = true
-    loadingListLibraries.value = true
-    loadingQuotaLibraries.value = true
-
-    localConfig.calculationRuleId = 0
-    localConfig.listLibraryId = 0
-    localConfig.quotaLibraryId = 0
-    calculationRules.value = []
-    listLibraries.value = []
-    quotaLibraries.value = []
-
-    const fetchRules = getDictList({ type: 'calculation_rule', regionId: newRegionId })
-      .then((data: DictItem[]) => { calculationRules.value = data })
-      .finally(() => { loadingCalculationRules.value = false })
-
-    const fetchListLibs = getDictList({ type: 'inventory_base', regionId: newRegionId })
-      .then((data: DictItem[]) => { listLibraries.value = data })
-      .finally(() => { loadingListLibraries.value = false })
-
-    const fetchQuotaLibs = getDictList({ type: 'quota_base', regionId: newRegionId })
-      .then((data: DictItem[]) => { quotaLibraries.value = data })
-      .finally(() => { loadingQuotaLibraries.value = false })
-
-    await Promise.all([fetchRules, fetchListLibs, fetchQuotaLibs])
+  (newRegionId) => {
+    emit('region-change', newRegionId)
   },
 )
-
-onMounted(async () => {
-  loadingRegions.value = true
-  try {
-    regions.value = await getDictList({ type: 'region' })
-  } finally {
-    loadingRegions.value = false
-  }
-})
 
 const handleConfirm = () => {
   emit('confirm', { ...localConfig })

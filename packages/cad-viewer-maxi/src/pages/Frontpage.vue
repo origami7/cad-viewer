@@ -21,71 +21,115 @@
   <UploadGuideModal
     v-model:visible="guideDialogVisible"
     :model-value="projectConfig"
+    :regions="regions"
+    :calculation-rules="calculationRules"
+    :list-libraries="listLibraries"
+    :quota-libraries="quotaLibraries"
+    :loading-regions="loadingRegions"
+    :loading-calculation-rules="loadingCalculationRules"
+    :loading-list-libraries="loadingListLibraries"
+    :loading-quota-libraries="loadingQuotaLibraries"
     @confirm="handleGuideDialogConfirm"
     @cancel="handleGuideDialogCancel"
+    @region-change="loadDependentDicts"
   />
+
   <UploadInstructionsModal
     v-model:visible="instructionsDialogVisible"
-    @confirm="handleInstructionsDialogConfirm"
+    :uploading="uploading"
+    @confirm="handleInstructionsFileConfirm"
+    @cancel="handleInstructionsDialogCancel"
   />
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import FeatureCards from '@/components/front-page/FeatureCards.vue'
 import WelcomeSection from '@/components/front-page/WelcomeSection.vue'
 import ChatInputArea from '@/components/front-page/ChatInputArea.vue'
 import UploadGuideModal from '@/components/front-page/Modals/UploadGuideModal.vue'
 import UploadInstructionsModal from '@/components/front-page/Modals/UploadInstructionsModal.vue'
-import { store } from '@/store'
-import { useUploadFlow } from '@/composables/front-page/useUploadFlow'
+import { useUploadFlow, type ProjectConfig } from '@/composables/front-page/useUploadFlow'
+import { ElMessage } from 'element-plus'
+import { uploadDwgToOss } from '@/api/dwg'
 
 const emit = defineEmits<{
-  (e: 'file-submit', file: File | null, text: string, config?: ReturnType<typeof useUploadFlow>['projectConfig']): void
+  (e: 'file-submit', file: File | null, text: string, ossUrl: string, config?: ProjectConfig): void
   (e: 'login-required'): void
 }>()
 
 const inputText = ref('')
 const selectedFile = ref<{ file: File; ossUrl: string } | null>(null)
+const uploading = ref(false)
 
 const {
   guideDialogVisible,
   instructionsDialogVisible,
   projectConfig,
   displayProjectTypes,
+  regions,
+  calculationRules,
+  listLibraries,
+  quotaLibraries,
+  loadingRegions,
+  loadingCalculationRules,
+  loadingListLibraries,
+  loadingQuotaLibraries,
+  loadRegions,
+  loadDependentDicts,
   openGuideDialog,
   handleGuideDialogConfirm,
   handleGuideDialogCancel,
+  handleInstructionsDialogCancel,
 } = useUploadFlow()
+
+// Load regions when guide dialog opens
+const prevGuideVisible = ref(false)
+watch(guideDialogVisible, (val) => {
+  if (val && !prevGuideVisible.value) {
+    loadRegions()
+  }
+  prevGuideVisible.value = val
+})
 
 function handleUploadClick() {
   openGuideDialog()
 }
 
-function handleSend(_text: string, _file: File | null) {
-  if (!selectedFile.value) return
-  emit('file-submit', selectedFile.value.file, inputText.value, projectConfig)
+function handleSend(text: string, file: File | null) {
+  if (!selectedFile.value || !file) return
+  emit('file-submit', selectedFile.value.file, text, selectedFile.value.ossUrl, projectConfig)
   inputText.value = ''
   selectedFile.value = null
 }
 
 function handleRemoveFile() {
   selectedFile.value = null
-  store.ossUrl = null
   inputText.value = ''
 }
 
-function handleInstructionsDialogConfirm(file: File | null, ossUrl?: string) {
-  if (file && ossUrl) {
+async function handleInstructionsFileConfirm(file: File | null) {
+  if (!file) return
+
+  uploading.value = true
+  let ossUrl: string | undefined
+
+  try {
+    ossUrl = await uploadDwgToOss(file)
     selectedFile.value = { file, ossUrl }
-    store.ossUrl = ossUrl
     const typeText = displayProjectTypes.value.replace(/专业$/, '')
     inputText.value = `请帮我进行${typeText}算量`
     ElMessage.success('文件已选择，请填写需求后发送')
   }
-  instructionsDialogVisible.value = false
+  catch (err) {
+    const msg = err instanceof Error ? err.message : '文件上传失败'
+    ElMessage.error(msg)
+  }
+  finally {
+    uploading.value = false
+    instructionsDialogVisible.value = false
+  }
 }
 </script>
 

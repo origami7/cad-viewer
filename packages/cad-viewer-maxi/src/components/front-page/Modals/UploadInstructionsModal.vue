@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="modal-fade">
-      <div v-if="visible" class="modal-overlay">
+      <div v-if="visible" class="modal-overlay" @click.self="handleClose">
         <div class="modal-content">
           <div class="modal-header">
             <h2 class="modal-title">上传须知</h2>
@@ -97,7 +97,7 @@
                   @change="handleFileChange"
                 />
                 <div
-                  v-if="!selectedFile"
+                  v-if="!localSelectedFile"
                   class="upload-area"
                   @click="triggerUpload"
                 >
@@ -120,8 +120,8 @@
                       </svg>
                     </div>
                     <div class="file-details">
-                      <div class="file-name">{{ selectedFile.name }}</div>
-                      <div class="file-size">{{ formatFileSize(selectedFile.size) }}</div>
+                      <div class="file-name">{{ localSelectedFile.name }}</div>
+                      <div class="file-size">{{ formatFileSize(localSelectedFile.size) }}</div>
                     </div>
                   </div>
                   <button class="remove-btn" @click="handleRemoveFile">
@@ -137,7 +137,7 @@
             <button class="btn-secondary" @click="handleClose">取消</button>
             <button
               class="btn-primary"
-              :disabled="!selectedFile || uploading"
+              :disabled="!localSelectedFile || uploading"
               @click="handleConfirm"
             >
               <span v-if="uploading">上传中...</span>
@@ -151,30 +151,36 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
 import { ref, watch } from 'vue'
-
-import { uploadDwgToOss } from '@/api/dwg'
 
 const props = defineProps<{
   visible: boolean
+  uploading?: boolean
 }>()
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
-  confirm: [file: File | null, ossUrl?: string]
+  'file-selected': [file: File | null]
+  confirm: [file: File | null]
+  cancel: []
 }>()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
-const selectedFile = ref<File | null>(null)
-const uploading = ref(false)
+const localSelectedFile = ref<File | null>(null)
 
+// Sync visibility: always reset file when modal closes from any trigger
 watch(() => props.visible, (newVal) => {
   if (!newVal) {
-    selectedFile.value = null
-    uploading.value = false
+    resetFileSelection()
   }
 })
+
+function resetFileSelection() {
+  localSelectedFile.value = null
+  if (fileInputRef.value) {
+    fileInputRef.value.value = ''
+  }
+}
 
 const triggerUpload = () => {
   fileInputRef.value?.click()
@@ -183,37 +189,26 @@ const triggerUpload = () => {
 const handleFileChange = (event: Event) => {
   const target = event.target as HTMLInputElement
   if (target.files && target.files.length > 0) {
-    selectedFile.value = target.files[0]
+    localSelectedFile.value = target.files[0]
+    emit('file-selected', target.files[0])
   }
 }
 
 const handleRemoveFile = () => {
-  selectedFile.value = null
+  localSelectedFile.value = null
+  emit('file-selected', null)
   if (fileInputRef.value) {
     fileInputRef.value.value = ''
   }
 }
 
 const handleClose = () => {
+  emit('cancel')
   emit('update:visible', false)
 }
 
-const handleConfirm = async () => {
-  if (!selectedFile.value) return
-
-  uploading.value = true
-  let ossUrl: string | undefined
-
-  try {
-    ossUrl = await uploadDwgToOss(selectedFile.value)
-    emit('confirm', selectedFile.value, ossUrl)
-    emit('update:visible', false)
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '文件转换失败'
-    ElMessage.error(msg)
-  } finally {
-    uploading.value = false
-  }
+const handleConfirm = () => {
+  emit('confirm', localSelectedFile.value)
 }
 
 const formatFileSize = (bytes: number): string => {

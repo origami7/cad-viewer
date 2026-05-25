@@ -87,13 +87,13 @@ const handleLogin = () => {
   loginModalVisible.value = true
 }
 
-const handleFileSubmit = async (file: File | null, text: string) => {
+const handleFileSubmit = async (file: File | null, text: string, ossUrl: string) => {
   if (!file) return
   store.inputText = text
 
-  if (store.ossUrl) {
+  if (ossUrl) {
     try {
-      const projectIdStr = await createProject(file.name, store.ossUrl)
+      const projectIdStr = await createProject(file.name, ossUrl)
       // 后端 projectId 为数字字符串，统一转为 number 存储
       store.projectId = Number(projectIdStr)
       // 项目名为文件名去掉扩展名
@@ -116,7 +116,6 @@ const handleBack = () => {
   store.selectedFile = null
   store.projectId = null
   store.projectName = ''
-  store.ossUrl = null
 }
 
 const handleNewProject = () => {
