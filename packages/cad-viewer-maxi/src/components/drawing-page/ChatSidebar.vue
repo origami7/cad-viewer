@@ -209,8 +209,11 @@
                     >
                       <CircleClose />
                     </el-icon>
-                    <span v-else class="log-dot" />
-                    <span class="log-detail-text">{{ log.title }}</span>
+                    <span
+                      v-else-if="log.type === 'loading'"
+                      class="log-detail-text log-detail-text--loading"
+                    >{{ log.title }}</span>
+                    <span v-else class="log-detail-text">{{ log.title }}</span>
                   </div>
                 </div>
               </div>
@@ -782,6 +785,20 @@ watch(
   color: #666;
   line-height: 1.6;
   word-break: break-word;
+}
+
+.log-detail-text--loading::after {
+  content: '';
+  display: inline-block;
+  animation: ellipsis-bounce 1.4s infinite steps(4, end);
+}
+
+@keyframes ellipsis-bounce {
+  0%   { content: ''; }
+  25%  { content: '.'; }
+  50%  { content: '..'; }
+  75%  { content: '...'; }
+  100% { content: ''; }
 }
 
 /* 动态日志流滚动条美化 */
