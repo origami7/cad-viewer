@@ -49,7 +49,7 @@
                 <span class="overview-title">进度</span>
               </div>
               <div
-                v-for="(row, idx) in resolvedRows"
+                v-for="row in resolvedRows"
                 :key="row.id"
                 class="overview-row"
                 :class="{
@@ -62,10 +62,6 @@
                   <span v-if="row.status === 'completed'" class="cell-check">
                     <el-icon><CircleCheck /></el-icon>
                   </span>
-                  <span v-else-if="row.status === 'running'" class="cell-running-icon">
-                    <el-icon class="is-loading"><Loading /></el-icon>
-                  </span>
-                  <span class="cell-step-num">{{ idx + 1 }}</span>
                   <span class="cell-name">{{ row.name }}</span>
                 </div>
 
@@ -130,7 +126,7 @@
                 </el-icon>
                 <el-icon
                   v-else-if="log.type === 'loading'"
-                  class="log-icon log-icon--loading"
+                  class="log-icon log-icon--loading is-loading"
                 >
                   <Loading />
                 </el-icon>
@@ -165,7 +161,7 @@
                   </el-icon>
                   <el-icon
                     v-else-if="group.status === 'running'"
-                    class="step-icon step-icon--running"
+                    class="step-icon step-icon--running is-loading"
                   >
                     <Loading />
                   </el-icon>
@@ -206,12 +202,6 @@
                       class="log-icon log-icon--success"
                     >
                       <CircleCheck />
-                    </el-icon>
-                    <el-icon
-                      v-else-if="log.type === 'loading'"
-                      class="log-icon log-icon--loading"
-                    >
-                      <Loading />
                     </el-icon>
                     <el-icon
                       v-else-if="log.type === 'error'"
@@ -612,24 +602,7 @@ watch(
 }
 .overview-cell--name { gap: 6px; font-weight: 500; }
 
-.cell-step-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #e8e8e8;
-  color: #666;
-  font-size: 11px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-.overview-row--active .cell-step-num { background: #3761ff; color: #fff; }
-.overview-row--done .cell-step-num { background: #52c41a; color: #fff; }
-
 .cell-check .el-icon { color: #52c41a; font-size: 16px; }
-.cell-running-icon .el-icon { color: #3761ff; font-size: 16px; }
 
 .cell-name {
   font-size: 12px;
@@ -792,7 +765,6 @@ watch(
   margin-top: 1px;
 }
 .log-icon--success { color: #52c41a; }
-.log-icon--loading { color: #3761ff; }
 .log-icon--error   { color: #ff4d4f; }
 
 .log-dot {
