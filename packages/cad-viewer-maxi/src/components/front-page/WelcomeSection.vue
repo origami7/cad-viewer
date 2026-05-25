@@ -3,12 +3,22 @@
     <img class="mascot-icon" src="/cow-icon.png" alt="吉祥物" />
     <h2 v-if="isLoggedIn" class="welcome-subtitle">你好，{{ user.nickname }}</h2>
     <h2 v-else class="welcome-subtitle">你好</h2>
-    <h1 class="welcome-title">{{ isLoggedIn ? '今天我可以帮你完成哪些工程算量呢？' : '登录后即可开始使用工程算量服务' }}</h1>
+    <h1 class="welcome-title">{{ isLoggedIn ? title : guestTitle }}</h1>
   </div>
 </template>
 
 <script setup lang="ts">
 import { isLoggedIn, user } from '@/store'
+
+const props = withDefaults(defineProps<{
+  /** Title shown when user is logged in */
+  title?: string
+  /** Title shown when user is not logged in (defaults to title) */
+  guestTitle?: string
+}>(), {
+  title: '今天我可以帮你完成哪些工程算量呢？',
+  guestTitle: '登录后即可开始使用工程算量服务',
+})
 </script>
 
 <style scoped>

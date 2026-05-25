@@ -1,31 +1,24 @@
 <template>
   <div class="features-section">
     <el-row :gutter="24">
-      <el-col :span="8">
-        <div class="feature-card">
-          <div class="feature-icon primary">
-            <el-icon :size="28"><Connection /></el-icon>
+      <el-col v-for="(card, index) in cards" :key="index" :span="8">
+        <div
+          class="feature-card"
+          @click="handleCardClick(card, index)"
+        >
+          <div
+            class="feature-icon"
+            :style="{
+              backgroundColor: card.iconBgColor,
+              color: card.iconColor,
+            }"
+          >
+            <el-icon :size="28">
+              <component :is="resolveIcon(card.iconName)" />
+            </el-icon>
           </div>
-          <h3 class="feature-title">AI一键算量</h3>
-          <p class="feature-desc">上传图纸自动识别，一键生成精准工程量清单</p>
-        </div>
-      </el-col>
-      <el-col :span="8">
-        <div class="feature-card">
-          <div class="feature-icon primary">
-            <el-icon :size="28"><DataLine /></el-icon>
-          </div>
-          <h3 class="feature-title">算量结果可视化</h3>
-          <p class="feature-desc">图表直观展示，分类统计清晰明了</p>
-        </div>
-      </el-col>
-      <el-col :span="8">
-        <div class="feature-card">
-          <div class="feature-icon primary">
-            <el-icon :size="28"><Edit /></el-icon>
-          </div>
-          <h3 class="feature-title">支持复核完善</h3>
-          <p class="feature-desc">人工复核调整，确保算量结果准确无误</p>
+          <h3 class="feature-title">{{ card.title }}</h3>
+          <p class="feature-desc">{{ card.description }}</p>
         </div>
       </el-col>
     </el-row>
@@ -33,7 +26,42 @@
 </template>
 
 <script setup lang="ts">
-import { Connection, DataLine, Edit } from '@element-plus/icons-vue'
+import {
+  Connection,
+  DataLine,
+  Edit,
+  Document,
+  Money,
+  School,
+} from '@element-plus/icons-vue'
+import type { FeatureCard } from '@/types/front-page'
+
+const ICON_MAP: Record<string, unknown> = {
+  Connection,
+  DataLine,
+  Edit,
+  Document,
+  Money,
+  School,
+}
+
+function resolveIcon(name: string) {
+  return ICON_MAP[name] ?? Connection
+}
+
+const props = withDefaults(defineProps<{
+  cards: FeatureCard[]
+}>(), {
+  cards: () => [],
+})
+
+const emit = defineEmits<{
+  'card-click': [card: FeatureCard, index: number]
+}>()
+
+function handleCardClick(card: FeatureCard, index: number) {
+  emit('card-click', card, index)
+}
 </script>
 
 <style scoped>
@@ -62,11 +90,6 @@ import { Connection, DataLine, Edit } from '@element-plus/icons-vue'
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
-}
-
-.feature-icon.primary {
-  background-color: #e6f4ff;
-  color: #3761ff;
 }
 
 .feature-title {

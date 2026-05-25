@@ -10,10 +10,11 @@
         <div v-if="!store.selectedFile" key="frontpage" class="upload-screen">
           <Mainsidebar
             v-model:collapsed="sidebarCollapsed"
+            @navigate="handleNavigate"
             @new-project="handleNewProject"
             @login="handleLogin"
           />
-          <Frontpage @file-submit="handleFileSubmit" @login-required="handleLoginRequired" />
+          <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
 
         <!-- CAD 查看页 -->
@@ -31,10 +32,11 @@
         <div v-if="!store.selectedFile" class="upload-screen">
           <Mainsidebar
             v-model:collapsed="sidebarCollapsed"
+            @navigate="handleNavigate"
             @new-project="handleNewProject"
             @login="handleLogin"
           />
-          <Frontpage @file-submit="handleFileSubmit" @login-required="handleLoginRequired" />
+          <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
         <div v-else class="drawing-container">
           <Drawingpage
@@ -52,9 +54,9 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import Mainsidebar from './components/front-page/Mainsidebar.vue'
 import LoginModal from './components/front-page/Modals/LoginModal.vue'
@@ -62,6 +64,7 @@ import { createProject } from './api/project'
 import { initializeLocale } from './locale'
 import Drawingpage from './pages/Drawingpage.vue'
 import Frontpage from './pages/Frontpage.vue'
+import QaFrontpage from './pages/QaFrontpage.vue'
 import Officialpage from './pages/Officialpage.vue'
 import { store } from './store'
 
@@ -71,12 +74,55 @@ const showTransition = ref(false)
 const sidebarCollapsed = ref(false)
 const loginModalVisible = ref(false)
 
+// 当前活跃的前台页面：'quantity' (工程算量) | 'qa' (知识问答)
+type FrontView = 'quantity' | 'qa'
+const activeView = ref<FrontView>('quantity')
+
+// 初始化 activeView
+watch(
+  () => route.path,
+  (path) => {
+    if (path === '/qa') {
+      activeView.value = 'qa'
+    }
+    else {
+      activeView.value = 'quantity'
+    }
+  },
+  { immediate: true },
+)
+
+const currentPageComponent = computed(() => {
+  return activeView.value === 'qa' ? QaFrontpage : Frontpage
+})
+
+const currentPageProps = computed(() => {
+  if (activeView.value === 'qa') {
+    return {
+      onQuestionSubmit: handleQuestionSubmit,
+    }
+  }
+  return {
+    onFileSubmit: handleFileSubmit,
+    onLoginRequired: handleLoginRequired,
+  }
+})
+
 onMounted(() => {
   initializeLocale()
   requestAnimationFrame(() => {
     showTransition.value = true
   })
 })
+
+const handleNavigate = (path: string) => {
+  if (path === '/qa') {
+    activeView.value = 'qa'
+  }
+  else {
+    activeView.value = 'quantity'
+  }
+}
 
 const handleLoginRequired = () => {
   ElMessage.warning('请先登录后再使用')
@@ -85,6 +131,11 @@ const handleLoginRequired = () => {
 
 const handleLogin = () => {
   loginModalVisible.value = true
+}
+
+const handleQuestionSubmit = (text: string) => {
+  // TODO: 会话新建逻辑
+  ElMessage.info(`收到问题：${text}`)
 }
 
 const handleFileSubmit = async (file: File | null, text: string, ossUrl: string) => {
@@ -121,6 +172,12 @@ const handleBack = () => {
 const handleNewProject = () => {
   store.selectedFile = null
 }
+</script>
+
+<script lang="ts">
+// TypeScript augmentation so <component :is> with dynamic props doesn't warn
+// These are consumed via v-bind="currentPageProps"
+export default {}
 </script>
 
 <style scoped>

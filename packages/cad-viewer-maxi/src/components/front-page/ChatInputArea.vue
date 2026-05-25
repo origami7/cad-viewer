@@ -1,39 +1,53 @@
 <template>
   <div class="input-section">
-    <div v-if="selectedFile && displayProjectTypes" class="project-type-tag">
-      <span class="project-type-text">{{ displayProjectTypes }}</span>
+    <div v-if="tag" class="project-type-tag">
+      <span class="project-type-text">{{ tag }}</span>
     </div>
     <div class="chat-input-wrapper">
-      <div v-if="selectedFile" class="file-tag-wrapper">
+      <!-- File tag (工程算量 mode) -->
+      <div v-if="showFileTag && fileName" class="file-tag-wrapper">
         <div class="file-tag">
           <div class="file-tag-left">
             <svg class="file-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
               <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span class="file-name">{{ selectedFile.name }}</span>
+            <span class="file-name">{{ fileName }}</span>
           </div>
-          <button class="file-tag-close" @click="handleRemoveFile">
+          <button class="file-tag-close" @click="$emit('remove-file')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
         </div>
       </div>
+
       <el-input
         :model-value="modelValue"
         type="textarea"
         :rows="4"
-        placeholder="请输入你的工程算量需求..."
+        :placeholder="placeholder"
         resize="none"
         class="chat-input"
         @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
       />
-      <div class="input-actions">
+
+      <!-- Default upload button (算量 mode) -->
+      <div v-if="showUploadBtn" class="input-actions">
         <el-button type="default" class="upload-btn" @click="$emit('upload')">
           <el-icon><Paperclip /></el-icon>
           上传图纸
         </el-button>
+        <el-button type="primary" class="send-btn" @click="handleSend">
+          <el-icon><Promotion /></el-icon>
+          发送
+        </el-button>
+      </div>
+
+      <!-- QA mode: custom actions slot -->
+      <div v-else class="input-actions qa-actions">
+        <!-- Slot for QA mode: 施工组织设计 / 招标文件 buttons -->
+        <slot name="actions" />
         <el-button type="primary" class="send-btn" @click="handleSend">
           <el-icon><Promotion /></el-icon>
           发送
@@ -47,25 +61,30 @@
 import { Promotion } from '@element-plus/icons-vue'
 import { Paperclip } from '@element-plus/icons-vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: string
-  selectedFile: File | null
-  displayProjectTypes: string
-}>()
+  placeholder?: string
+  tag?: string
+  showFileTag?: boolean
+  fileName?: string
+  showUploadBtn?: boolean
+}>(), {
+  placeholder: '请输入你的需求...',
+  tag: '',
+  showFileTag: false,
+  fileName: '',
+  showUploadBtn: true,
+})
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   'upload': []
-  'send': [text: string, file: File | null]
+  'send': [text: string]
   'remove-file': []
 }>()
 
-function handleRemoveFile() {
-  emit('remove-file')
-}
-
 function handleSend() {
-  emit('send', props.modelValue, props.selectedFile)
+  emit('send', props.modelValue)
 }
 </script>
 
@@ -155,6 +174,9 @@ function handleSend() {
   border-radius: 20px;
   padding: 16px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .chat-input :deep(.el-textarea) {
@@ -180,7 +202,7 @@ function handleSend() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-top: 12px;
+  padding-top: 8px;
   border-top: 1px solid #f0f0f0;
 }
 
@@ -226,5 +248,15 @@ function handleSend() {
 
 .send-btn .el-icon {
   margin-right: 6px;
+}
+
+/* QA mode: align action buttons to the left, send to the right */
+.qa-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.qa-actions .send-btn {
+  margin-left: auto;
 }
 </style>

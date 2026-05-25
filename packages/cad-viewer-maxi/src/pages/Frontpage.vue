@@ -2,14 +2,23 @@
   <el-container class="dashboard-container">
     <el-main class="dashboard-content">
       <div class="main-wrapper">
-        <WelcomeSection />
+        <WelcomeSection
+          title="今天我可以帮你完成哪些工程算量呢？"
+          guest-title="登录后即可开始使用工程算量服务"
+        />
 
-        <FeatureCards />
+        <FeatureCards
+          :cards="quantityCards"
+          @card-click="handleCardClick"
+        />
 
         <ChatInputArea
           v-model="inputText"
-          :selected-file="selectedFile?.file ?? null"
-          :display-project-types="displayProjectTypes"
+          :tag="selectedFile ? displayProjectTypes : ''"
+          :show-file-tag="!!selectedFile"
+          :file-name="selectedFile?.file.name ?? ''"
+          :show-upload-btn="true"
+          placeholder="请输入你的工程算量需求..."
           @upload="handleUploadClick"
           @send="handleSend"
           @remove-file="handleRemoveFile"
@@ -43,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 
 import FeatureCards from '@/components/front-page/FeatureCards.vue'
 import WelcomeSection from '@/components/front-page/WelcomeSection.vue'
@@ -51,8 +60,8 @@ import ChatInputArea from '@/components/front-page/ChatInputArea.vue'
 import UploadGuideModal from '@/components/front-page/Modals/UploadGuideModal.vue'
 import UploadInstructionsModal from '@/components/front-page/Modals/UploadInstructionsModal.vue'
 import { useUploadFlow, type ProjectConfig } from '@/composables/front-page/useUploadFlow'
-import { ElMessage } from 'element-plus'
 import { uploadDwgToOss } from '@/api/dwg'
+import type { FeatureCard } from '@/types/front-page'
 
 const emit = defineEmits<{
   (e: 'file-submit', file: File | null, text: string, ossUrl: string, config?: ProjectConfig): void
@@ -93,12 +102,41 @@ watch(guideDialogVisible, (val) => {
   prevGuideVisible.value = val
 })
 
+// Feature cards data
+const quantityCards: FeatureCard[] = [
+  {
+    title: 'AI一键算量',
+    description: '上传图纸自动识别，一键生成精准工程量清单',
+    iconName: 'Connection',
+    iconBgColor: '#e6f4ff',
+    iconColor: '#3761ff',
+  },
+  {
+    title: '算量结果可视化',
+    description: '图表直观展示，分类统计清晰明了',
+    iconName: 'DataLine',
+    iconBgColor: '#e6f4ff',
+    iconColor: '#3761ff',
+  },
+  {
+    title: '支持复核完善',
+    description: '人工复核调整，确保算量结果准确无误',
+    iconName: 'Edit',
+    iconBgColor: '#e6f4ff',
+    iconColor: '#3761ff',
+  },
+]
+
+function handleCardClick(card: FeatureCard) {
+  inputText.value = `请帮我进行${card.title}`
+}
+
 function handleUploadClick() {
   openGuideDialog()
 }
 
-function handleSend(text: string, file: File | null) {
-  if (!selectedFile.value || !file) return
+function handleSend(text: string) {
+  if (!selectedFile.value) return
   emit('file-submit', selectedFile.value.file, text, selectedFile.value.ossUrl, projectConfig)
   inputText.value = ''
   selectedFile.value = null
@@ -131,6 +169,12 @@ async function handleInstructionsFileConfirm(file: File | null) {
     instructionsDialogVisible.value = false
   }
 }
+</script>
+
+<script lang="ts">
+// Import ref and watch for script setup
+import { ref, watch } from 'vue'
+export default {}
 </script>
 
 <style scoped>
