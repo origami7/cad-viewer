@@ -162,9 +162,22 @@ watch(
 watch(
   () => localConfig.regionId,
   (newRegionId) => {
+    localConfig.calculationRuleId = 0
+    localConfig.listLibraryId = 0
+    localConfig.quotaLibraryId = 0
     emit('region-change', newRegionId)
   },
 )
+
+const autoSelectFirst = (list: DictItem[], targetId: 'calculationRuleId' | 'listLibraryId' | 'quotaLibraryId') => {
+  if (list.length > 0 && localConfig[targetId] === 0) {
+    localConfig[targetId] = list[0].id
+  }
+}
+
+watch(() => props.calculationRules, (list) => autoSelectFirst(list, 'calculationRuleId'))
+watch(() => props.listLibraries, (list) => autoSelectFirst(list, 'listLibraryId'))
+watch(() => props.quotaLibraries, (list) => autoSelectFirst(list, 'quotaLibraryId'))
 
 const handleConfirm = () => {
   emit('confirm', { ...localConfig })
