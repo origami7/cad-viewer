@@ -350,6 +350,15 @@ const STEP_LOG_MESSAGES: Record<string, string> = {
   'other-component-complete': '其他构件生成：正在进行',
 }
 
+/** 各步骤完成时的成功文案 */
+const STEP_SUCCESS_MESSAGES: Record<string, string> = {
+  'drawing-pre':             '图纸预处理：图纸清洗、渲染、格式转换成功，下一步进行图纸划分。',
+  'drawing-split':           '图纸划分：楼层信息读取成功，图纸分割和自动定位成功，下一步进行构件识别。',
+  'component-identify':     '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
+  'inference-property':     '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
+  'other-component-complete': '其他构件生成：管件、支架、套管等推理成功。',
+}
+
 function applyStepUpdate(
   stepId: string,
   percentage: number,
@@ -379,34 +388,77 @@ function applyStepUpdate(
 
   steps.value = arr
 
-  // 步骤变为 running 时注入对应文案（带上 stepId 标签以便按标签匹配）
+  // ── 日志管理 ──────────────────────────────────────────────────────────────
+  // 优先使用实时文案，fallback 到静态文案
+  const logTitle = _subTaskMessage ?? STEP_LOG_MESSAGES[stepId] ?? ''
+  // 查找该 stepId 在 level=2 的已有日志
+  const existingIdx = logs.value.findIndex((l) => l.stepId === stepId && l.level === 2)
+
   if (status === 'running') {
-    const msg = STEP_LOG_MESSAGES[stepId]
-    if (msg) {
-      // 先检查该步骤是否已有日志，如有则不再追加（避免轮询重复推入）
-      const alreadyHas = logs.value.some((l) => l.stepId === stepId && l.level === 2)
-      if (!alreadyHas) {
-        logs.value = [
-          ...logs.value,
-          {
-            title: msg,
-            type: 'loading',
-            level: 2,
-            timestamp: new Date().toISOString(),
-            stepId,
-          },
-        ]
+    if (existingIdx === -1) {
+      // 不存在 → 新建 loading 日志
+      logs.value = [
+        ...logs.value,
+        {
+          title: logTitle,
+          type: 'loading',
+          level: 2,
+          timestamp: new Date().toISOString(),
+          stepId,
+        },
+      ]
+    }
+    else {
+      // 已存在 → 有实时文案则更新 title，否则保持原状
+      if (_subTaskMessage) {
+        const arr = [...logs.value]
+        arr[existingIdx] = { ...arr[existingIdx], title: _subTaskMessage }
+        logs.value = arr
       }
     }
   }
-  // 步骤变为 completed 时将对应 stepId 的 loading 日志改为 success
   else if (status === 'completed') {
-    const arr2 = logs.value.map((l) =>
-      l.stepId === stepId && l.type === 'loading' && l.level === 2
-        ? { ...l, type: 'success' as const }
-        : l,
-    )
-    logs.value = arr2
+    const successMsg = STEP_SUCCESS_MESSAGES[stepId] ?? _subTaskMessage ?? logTitle
+    if (existingIdx === -1) {
+      // 状态跳跃（无 loading 阶段）→ 直接新建 success 日志
+      logs.value = [
+        ...logs.value,
+        {
+          title: successMsg,
+          type: 'success',
+          level: 2,
+          timestamp: new Date().toISOString(),
+          stepId,
+        },
+      ]
+    }
+    else {
+      // 已有 loading → 改为 success 并更新为最终成功文案
+      const arr = [...logs.value]
+      arr[existingIdx] = { ...arr[existingIdx], type: 'success', title: successMsg }
+      logs.value = arr
+    }
+  }
+
+  else if (status === 'failed') {
+    const errorMsg = _subTaskMessage ?? '该步骤执行失败'
+    if (existingIdx === -1) {
+      logs.value = [
+        ...logs.value,
+        {
+          title: errorMsg,
+          type: 'error',
+          level: 2,
+          timestamp: new Date().toISOString(),
+          stepId,
+        },
+      ]
+    }
+    else {
+      const arr = [...logs.value]
+      arr[existingIdx] = { ...arr[existingIdx], type: 'error', title: errorMsg }
+      logs.value = arr
+    }
   }
 
   // drawing-split 完成时触发 getCanvas（仅执行一次）

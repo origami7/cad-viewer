@@ -176,9 +176,8 @@
                   <!-- 步骤名称 -->
                   <span class="step-name">{{ group.name }}</span>
 
-                  <!-- 展开箭头（仅当该步骤有日志时显示） -->
+                  <!-- 展开箭头 -->
                   <el-icon
-                    v-if="group.logs.length > 0"
                     class="step-arrow"
                     :class="{ 'step-arrow--open': expandedSteps.has(gIdx) }"
                   >
@@ -203,6 +202,7 @@
                     >
                       <CircleCheck />
                     </el-icon>
+                    <span v-if="log.type === 'success'" class="log-detail-text">{{ log.title }}</span>
                     <el-icon
                       v-else-if="log.type === 'error'"
                       class="log-icon log-icon--error"
@@ -456,6 +456,10 @@ watch(
       }
       else if (status === 'completed') {
         // 完成 → 保持展开以显示最终日志，稍后可手动收起
+        expandedSteps.add(idx)
+      }
+      else if (status === 'failed') {
+        // 失败 → 自动展开以显示错误信息
         expandedSteps.add(idx)
       }
     })
