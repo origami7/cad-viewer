@@ -49,11 +49,11 @@
         <el-button size="small" type="danger" @click="clearAnnotations">
           清除标注
         </el-button>
-        <el-button size="small" type="warning" @click="testGetCanvas79">
-          调试 getCanvas(79)
+        <el-button size="small" type="warning" @click="testGetCanvas90">
+          调试 getCanvas(90)
         </el-button>
-        <el-button size="small" type="info" @click="testGetComponent79">
-          调试 getComponent(79)
+        <el-button size="small" type="info" @click="testGetComponent90">
+          调试 getComponent(90)
         </el-button>
       </div>
     </div>
@@ -699,26 +699,26 @@ const clearAnnotations = () => {
   console.log('[DEBUG] All test annotations cleared.')
 }
 
-const testGetCanvas79 = async () => {
+const testGetCanvas90 = async () => {
   try {
-    ElMessage.info('正在请求 getCanvas(79)...')
-    const result = await getCanvas(79)
+    ElMessage.info('正在请求 getCanvas(90)...')
+    const result = await getCanvas(90)
     canvasList.value = result.list
     dwg2dxfUrl.value = result.dwg2dxfUrl ?? ''
     renderPicFrameBBoxes(result.list)
-    ElMessage.success(`getCanvas(79) 返回 ${result.list.length} 张图纸`)
+    ElMessage.success(`getCanvas(90) 返回 ${result.list.length} 张图纸`)
   }
   catch (err) {
-    ElMessage.error((err as Error).message || 'getCanvas(79) 请求失败')
-    console.error('[DEBUG] getCanvas(79) error:', err)
+    ElMessage.error((err as Error).message || 'getCanvas(90) 请求失败')
+    console.error('[DEBUG] getCanvas(90) error:', err)
   }
 }
 
-const testGetComponent79 = async () => {
+const testGetComponent90 = async () => {
   try {
-    ElMessage.info('正在请求 getComponent(79)...')
-    const result = await getComponent(79)
-    console.log('[DEBUG] getComponent(79) result:', JSON.stringify(result, null, 2))
+    ElMessage.info('正在请求 getComponent(90)...')
+    const result = await getComponent(90)
+    console.log('[DEBUG] getComponent(90) result:', JSON.stringify(result, null, 2))
     componentData.value = result
     billTree.value = buildBillTreeFromComponent(result)
     ElMessage.success(
@@ -728,8 +728,8 @@ const testGetComponent79 = async () => {
     )
   }
   catch (err) {
-    ElMessage.error((err as Error).message || 'getComponent(79) 请求失败')
-    console.error('[DEBUG] getComponent(79) error:', err)
+    ElMessage.error((err as Error).message || 'getComponent(90) 请求失败')
+    console.error('[DEBUG] getComponent(90) error:', err)
   }
 }
 
