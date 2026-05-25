@@ -7,11 +7,13 @@
       :logs="logs"
       :input-text="inputText"
       :input-file="inputFile"
+      :generating-bill="generatingBill"
       @back="handleBack"
       @send="handleSend"
       @upload="handleUploadClick"
       @remove-file="handleRemoveFile"
       @update:input-text="inputText = $event"
+      @export-bill="handleExportBill"
     />
 
     <!-- 中间：工程量清单侧边栏 -->
@@ -50,10 +52,20 @@
           清除标注
         </el-button>
         <el-button size="small" type="warning" @click="testGetCanvas90">
-          调试 getCanvas(90)
+          调试 getCanvas
         </el-button>
         <el-button size="small" type="info" @click="testGetComponent90">
-          调试 getComponent(90)
+          调试 getComponent
+        </el-button>
+        <el-input-number
+          v-model="testId"
+          :min="1"
+          size="small"
+          controls-position="right"
+          style="width: 100px"
+        />
+        <el-button size="small" type="primary" @click="testGetProject">
+          调试 getProject
         </el-button>
       </div>
     </div>
@@ -89,7 +101,7 @@ import {
   createLocationMarker,
   clearAllLocationMarkers,
 } from '../composables/drawing-page'
-import { getCanvas, getComponent, getProjectDetails } from '../api/project'
+import { getCanvas, getComponent, getProjectDetails, qtoCreate, qtoQuery } from '../api/project'
 import { initializeLocale } from '../locale'
 import { store } from '../store'
 
@@ -106,6 +118,14 @@ const inputFile = ref<File | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const inputText = ref('')
+
+/** 调试用：手动输入的测试 ID */
+const testId = ref(90)
+
+// ─── 工程量清单生成状态 ─────────────────────────────────────────────────
+/** 正在生成工程量清单（按钮 loading + 轮询中） */
+const generatingBill = ref(false)
+let qtoPollTimer: ReturnType<typeof setTimeout> | null = null
 
 // ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
 const billTree = ref<BillNode[]>([])
@@ -701,24 +721,24 @@ const clearAnnotations = () => {
 
 const testGetCanvas90 = async () => {
   try {
-    ElMessage.info('正在请求 getCanvas(90)...')
-    const result = await getCanvas(90)
+    ElMessage.info(`正在请求 getCanvas(${testId.value})...`)
+    const result = await getCanvas(testId.value)
     canvasList.value = result.list
     dwg2dxfUrl.value = result.dwg2dxfUrl ?? ''
     renderPicFrameBBoxes(result.list)
-    ElMessage.success(`getCanvas(90) 返回 ${result.list.length} 张图纸`)
+    ElMessage.success(`getCanvas(${testId.value}) 返回 ${result.list.length} 张图纸`)
   }
   catch (err) {
-    ElMessage.error((err as Error).message || 'getCanvas(90) 请求失败')
-    console.error('[DEBUG] getCanvas(90) error:', err)
+    ElMessage.error((err as Error).message || `getCanvas(${testId.value}) 请求失败`)
+    console.error(`[DEBUG] getCanvas(${testId.value}) error:`, err)
   }
 }
 
 const testGetComponent90 = async () => {
   try {
-    ElMessage.info('正在请求 getComponent(90)...')
-    const result = await getComponent(90)
-    console.log('[DEBUG] getComponent(90) result:', JSON.stringify(result, null, 2))
+    ElMessage.info(`正在请求 getComponent(${testId.value})...`)
+    const result = await getComponent(testId.value)
+    console.log(`[DEBUG] getComponent(${testId.value}) result:`, JSON.stringify(result, null, 2))
     componentData.value = result
     billTree.value = buildBillTreeFromComponent(result)
     ElMessage.success(
@@ -728,8 +748,21 @@ const testGetComponent90 = async () => {
     )
   }
   catch (err) {
-    ElMessage.error((err as Error).message || 'getComponent(90) 请求失败')
-    console.error('[DEBUG] getComponent(90) error:', err)
+    ElMessage.error((err as Error).message || `getComponent(${testId.value}) 请求失败`)
+    console.error(`[DEBUG] getComponent(${testId.value}) error:`, err)
+  }
+}
+
+const testGetProject = async () => {
+  try {
+    ElMessage.info(`正在请求 getProject(${testId.value})...`)
+    const result = await getProjectDetails(testId.value)
+    console.log(`[DEBUG] getProject(${testId.value}) result:`, JSON.stringify(result, null, 2))
+    ElMessage.success(`getProject(${testId.value}) 请求成功`)
+  }
+  catch (err) {
+    ElMessage.error((err as Error).message || `getProject(${testId.value}) 请求失败`)
+    console.error(`[DEBUG] getProject(${testId.value}) error:`, err)
   }
 }
 
@@ -821,6 +854,91 @@ const handleBack = () => {
   emit('back')
 }
 
+/** 停止 QTO 轮询 */
+function abortQtoPoll() {
+  if (qtoPollTimer !== null) {
+    clearTimeout(qtoPollTimer)
+    qtoPollTimer = null
+  }
+}
+
+/**
+ * 生成工程量清单完整流程：
+ * 1. 调用 qtoCreate 触发后端任务
+ * 2. 按钮进入 loading 状态
+ * 3. 每 3 秒轮询 qtoQuery，直到 qtoStatus 变为 1（成功）或 2（失败）
+ * 4. 成功后向消息列表追加蓝框 Excel 下载卡片
+ */
+async function handleExportBill() {
+  if (generatingBill.value) return
+  if (store.projectId === null) {
+    ElMessage.warning('项目 ID 不存在，无法生成清单')
+    return
+  }
+
+  generatingBill.value = true
+  abortQtoPoll()
+
+  try {
+    // 步骤 1：触发生成任务
+    await qtoCreate(store.projectId)
+
+    // 步骤 2：轮询查询状态
+    await pollQtoUntilDone(store.projectId)
+  }
+  catch (err) {
+    ElMessage.error((err as Error).message || '生成工程量清单失败')
+  }
+  finally {
+    generatingBill.value = false
+  }
+}
+
+async function pollQtoUntilDone(projectId: number) {
+  const POLL_INTERVAL = 3000
+  const MAX_POLL_ROUNDS = 100 // 避免无限轮询，约 5 分钟
+
+  for (let round = 0; round < MAX_POLL_ROUNDS; round++) {
+    await delay(POLL_INTERVAL)
+
+    const detail = await qtoQuery(projectId)
+
+    if (detail.qtoStatus === 1) {
+      // 成功
+      if (detail.mainBillExcelUrl) {
+        messages.value.push({
+          role: 'ai',
+          text: '',
+          qtoCard: {
+            title: detail.mainBill ?? '工程量清单',
+            excelUrl: detail.mainBillExcelUrl,
+            subtitle: '已生成工程量清单，点击下载 Excel 文件',
+          },
+        })
+        ElMessage.success('工程量清单生成成功')
+      }
+      else {
+        ElMessage.warning('工程量清单已生成，但未返回下载链接')
+      }
+      return
+    }
+
+    if (detail.qtoStatus === 2) {
+      // 失败
+      ElMessage.error('工程量清单生成失败，请稍后重试')
+      return
+    }
+
+    // qtoStatus === 0，继续轮询
+  }
+
+  ElMessage.warning('工程量清单生成超时，请稍后刷新重试')
+}
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms))
+}
+
 async function handleCanvasReady() {
   if (store.projectId === null) return
   try {
@@ -897,6 +1015,7 @@ function handleNodeSelect(node: BillNode) {
 
 onUnmounted(() => {
   abortPolling()
+  abortQtoPoll()
 })
 </script>
 

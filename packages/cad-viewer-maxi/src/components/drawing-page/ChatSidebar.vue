@@ -224,15 +224,46 @@
                   <span>AI识别修改提示</span>
                   <el-icon><ArrowRight /></el-icon>
                 </button>
-                <button class="action-btn" @click="emit('export-bill')">
-                  <span>生成工程量清单</span>
-                  <el-icon><ArrowRight /></el-icon>
+                <button class="action-btn" :disabled="generatingBill" @click="emit('export-bill')">
+                  <span>{{ generatingBill ? '正在生成工程量清单...' : '生成工程量清单' }}</span>
+                  <el-icon v-if="!generatingBill"><ArrowRight /></el-icon>
+                  <el-icon v-else class="is-loading"><Loading /></el-icon>
                 </button>
                 <button class="action-btn" @click="emit('export-bim')">
                   <span>生成BIM模型</span>
                   <el-icon><ArrowRight /></el-icon>
                 </button>
               </div>
+            </div>
+          </template>
+
+          <!-- ── AI 工程量清单卡片 ─────────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && msg.qtoCard">
+            <div class="qto-card">
+              <div class="qto-card__icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="8" y1="13" x2="16" y2="13" stroke-linecap="round"/>
+                  <line x1="8" y1="17" x2="16" y2="17" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="qto-card__body">
+                <div class="qto-card__title">{{ msg.qtoCard.title }}</div>
+                <div v-if="msg.qtoCard.subtitle" class="qto-card__subtitle">
+                  {{ msg.qtoCard.subtitle }}
+                </div>
+              </div>
+              <a
+                :href="msg.qtoCard.excelUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="qto-card__download"
+                :download="msg.qtoCard.title"
+              >
+                <el-icon><Download /></el-icon>
+                下载
+              </a>
             </div>
           </template>
 
@@ -291,6 +322,7 @@ import {
   CircleCheck,
   CircleClose,
   Document,
+  Download,
   Loading,
   Paperclip,
   Promotion,
@@ -305,6 +337,18 @@ export interface ChatMessage {
   text: string
   fileName?: string
   isProgress?: boolean
+  /** 工程量清单结果卡片（role='ai' 时使用） */
+  qtoCard?: QtoCardData
+}
+
+/** 工程量清单卡片数据 */
+export interface QtoCardData {
+  /** 卡片标题 */
+  title: string
+  /** Excel 下载地址 */
+  excelUrl: string
+  /** 副标题 / 描述文本 */
+  subtitle?: string
 }
 
 // ─── Calculation Step types ───────────────────────────────────────────────────
@@ -338,6 +382,8 @@ const props = defineProps<{
   logs: SubTaskLog[]
   inputText: string
   inputFile: File | null
+  /** 正在生成工程量清单（按钮 loading 状态） */
+  generatingBill: boolean
 }>()
 
 const emit = defineEmits<{
@@ -988,5 +1034,73 @@ watch(
   font-size: 14px;
   transition: transform 0.2s ease;
   flex-shrink: 0;
+}
+
+/* ── 工程量清单卡片 ─────────────────────────────────────────────────────── */
+.qto-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+  padding: 14px 16px;
+  background-color: #f0f5ff;
+  border: 1.5px solid #3761ff;
+  border-radius: 10px;
+  margin-top: 4px;
+}
+
+.qto-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background-color: #e8eeff;
+  border-radius: 8px;
+  color: #3761ff;
+  flex-shrink: 0;
+}
+
+.qto-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.qto-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qto-card__subtitle {
+  font-size: 12px;
+  color: #666;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qto-card__download {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background-color: #3761ff;
+  color: #ffffff;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background-color 0.2s;
+}
+
+.qto-card__download:hover {
+  background-color: #2b4dff;
 }
 </style>
