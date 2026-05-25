@@ -362,7 +362,7 @@ const STEP_SUCCESS_MESSAGES: Record<string, string> = {
 function applyStepUpdate(
   stepId: string,
   percentage: number,
-  _subTaskMessage: string | undefined,
+  _info: string | undefined,
   status: StepStatus,
 ) {
   const arr = [...steps.value]
@@ -389,8 +389,7 @@ function applyStepUpdate(
   steps.value = arr
 
   // ── 日志管理 ──────────────────────────────────────────────────────────────
-  // 优先使用实时文案，fallback 到静态文案
-  const logTitle = _subTaskMessage ?? STEP_LOG_MESSAGES[stepId] ?? ''
+  const logTitle = _info ?? STEP_LOG_MESSAGES[stepId] ?? ''
   // 查找该 stepId 在 level=2 的已有日志
   const existingIdx = logs.value.findIndex((l) => l.stepId === stepId && l.level === 2)
 
@@ -409,16 +408,16 @@ function applyStepUpdate(
       ]
     }
     else {
-      // 已存在 → 有实时文案则更新 title，否则保持原状
-      if (_subTaskMessage) {
+      // 已存在 → 有实时文案则更新 title
+      if (_info) {
         const arr = [...logs.value]
-        arr[existingIdx] = { ...arr[existingIdx], title: _subTaskMessage }
+        arr[existingIdx] = { ...arr[existingIdx], title: _info }
         logs.value = arr
       }
     }
   }
   else if (status === 'completed') {
-    const successMsg = STEP_SUCCESS_MESSAGES[stepId] ?? _subTaskMessage ?? logTitle
+    const successMsg = STEP_SUCCESS_MESSAGES[stepId] ?? _info ?? logTitle
     if (existingIdx === -1) {
       // 状态跳跃（无 loading 阶段）→ 直接新建 success 日志
       logs.value = [
@@ -441,7 +440,7 @@ function applyStepUpdate(
   }
 
   else if (status === 'failed') {
-    const errorMsg = _subTaskMessage ?? '该步骤执行失败'
+    const errorMsg = _info ?? '该步骤执行失败'
     if (existingIdx === -1) {
       logs.value = [
         ...logs.value,
@@ -482,7 +481,7 @@ async function _poll(projectId: number) {
         applyStepUpdate(
           stepId,
           backendStatusToPercentage(d.status),
-          parseOtherMessage(d.other),
+          d.info ?? undefined,
           backendStatusToStepStatus(d.status),
         )
       }
@@ -542,20 +541,6 @@ async function _poll(projectId: number) {
 function _scheduleNext(projectId: number) {
   if (aborted) return
   pollTimer = setTimeout(() => _poll(projectId), POLL_INTERVAL)
-}
-
-/** 从 other 字段（JSON 字符串）中提取人类可读消息 */
-function parseOtherMessage(other: string | null): string | undefined {
-  if (!other) return undefined
-  try {
-    const obj = JSON.parse(other) as Record<string, unknown>
-    return Object.entries(obj)
-      .map(([k, v]) => `${k}=${v}`)
-      .join(', ')
-  }
-  catch {
-    return other
-  }
 }
 
 /** 初始化 / 重置 steps & logs */

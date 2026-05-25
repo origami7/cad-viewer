@@ -155,7 +155,8 @@ export interface ProjectWorkflowDetail {
   node: string
   /** status: '0'=WAIT, '1'=COMPLETE, '2'=RUNNING, '3'=FAIL (backend sends as string) */
   status: string
-  other: string | null
+  /** 节点执行信息/错误描述 */
+  info: string | null
   createTime: string
 }
 
