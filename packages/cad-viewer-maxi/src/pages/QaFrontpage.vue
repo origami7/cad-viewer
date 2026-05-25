@@ -1,66 +1,108 @@
 <template>
   <el-container class="dashboard-container">
     <el-main class="dashboard-content">
-      <div class="main-wrapper">
-        <WelcomeSection
-          title="今天我可以帮你了解哪些消防知识呢？"
-          guest-title="登录后即可开始使用知识问答服务"
-        />
+      <!-- 初始欢迎视图 -->
+      <Transition name="view-fade" mode="out-in">
+        <div v-if="!hasConversation" key="initial" class="main-wrapper">
+          <WelcomeSection
+            title="今天我可以帮你了解哪些消防知识呢？"
+            guest-title="登录后即可开始使用知识问答服务"
+          />
 
-        <FeatureCards
-          :cards="qaCards"
-          @card-click="handleCardClick"
-        />
+          <FeatureCards
+            :cards="qaCards"
+            @card-click="handleCardClick"
+          />
 
-        <ChatInputArea
-          v-model="inputText"
-          placeholder="请输入你想了解的知识或问题..."
-          :show-upload-btn="false"
-          @send="handleSend"
-        >
-          <template #actions>
-            <el-button
-              type="default"
-              class="qa-action-btn"
-              @click="handleActionBtnClick('施工组织设计')"
-            >
-              <svg class="qa-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
-                <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              施工组织设计
-            </el-button>
-            <el-button
-              type="default"
-              class="qa-action-btn"
-              @click="handleActionBtnClick('招标文件')"
-            >
-              <svg class="qa-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
-                <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              招标文件
-            </el-button>
-          </template>
-        </ChatInputArea>
-      </div>
+          <!-- ChatInputArea always at bottom -->
+          <ChatInputArea
+            v-model="inputText"
+            placeholder="请输入你想了解的知识或问题..."
+            :show-upload-btn="false"
+            @send="handleSend"
+          >
+            <template #actions>
+              <el-button class="qa-action-btn" @click="handleActionBtn('施工组织设计')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                施工组织设计
+              </el-button>
+              <el-button class="qa-action-btn" @click="handleActionBtn('招标文件')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                招标文件
+              </el-button>
+            </template>
+          </ChatInputArea>
+        </div>
+
+        <!-- 对话视图 -->
+        <div v-else key="conversation" class="conversation-wrapper">
+          <ConversationView :messages="messages" />
+
+          <!-- 对话视图中的输入框 -->
+          <ChatInputArea
+            v-model="inputText"
+            placeholder="继续提问..."
+            :show-upload-btn="false"
+            @send="handleSend"
+          >
+            <template #actions>
+              <el-button class="qa-action-btn" @click="handleActionBtn('施工组织设计')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                施工组织设计
+              </el-button>
+              <el-button class="qa-action-btn" @click="handleActionBtn('招标文件')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                招标文件
+              </el-button>
+              <el-button class="qa-action-btn new-chat-btn" @click="handleNewChat">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                新建对话
+              </el-button>
+            </template>
+          </ChatInputArea>
+        </div>
+      </Transition>
     </el-main>
   </el-container>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 
+import ChatInputArea from '@/components/front-page/ChatInputArea.vue'
+import { ConversationView } from '@/components/front-page/ConversationView'
 import FeatureCards from '@/components/front-page/FeatureCards.vue'
 import WelcomeSection from '@/components/front-page/WelcomeSection.vue'
-import ChatInputArea from '@/components/front-page/ChatInputArea.vue'
 import type { FeatureCard } from '@/types/front-page'
 
+// Props: shared conversation composable from App.vue
+const props = defineProps<{
+  conversations: ReturnType<typeof import('@/composables/front-page/useConversations').useConversations>
+}>()
+
 const emit = defineEmits<{
-  (e: 'question-submit', text: string): void
+  (e: 'conversation-created'): void
 }>()
 
 const inputText = ref('')
+
+const hasConversation = computed(() => props.conversations.activeMessages.value.length > 0)
+const messages = computed(() => props.conversations.activeMessages.value)
 
 const qaCards: FeatureCard[] = [
   {
@@ -90,13 +132,38 @@ function handleCardClick(card: FeatureCard) {
   inputText.value = `请介绍一下${card.title}`
 }
 
-function handleSend(text: string) {
-  if (!text.trim()) return
-  emit('question-submit', text)
+function handleActionBtn(type: string) {
+  inputText.value = `请帮我分析这份${type}`
 }
 
-function handleActionBtnClick(type: string) {
-  inputText.value = `请帮我分析这份${type}`
+async function handleSend(text: string) {
+  if (!text.trim()) return
+
+  if (!hasConversation.value) {
+    // 首次发送：新建对话
+    try {
+      const conv = await props.conversations.startNewConversation('新对话')
+      emit('conversation-created')
+      await props.conversations.sendUserMessage(conv.id, text)
+    }
+    catch (err) {
+      ElMessage.error(err instanceof Error ? err.message : '创建对话失败')
+    }
+  }
+  else {
+    // 继续对话
+    const convId = props.conversations.activeConversationId.value
+    if (!convId) return
+    await props.conversations.sendUserMessage(convId, text)
+  }
+
+  inputText.value = ''
+}
+
+async function handleNewChat() {
+  props.conversations.activeConversationId.value = null
+  props.conversations.activeMessages.value = []
+  inputText.value = ''
 }
 </script>
 
@@ -118,6 +185,7 @@ function handleActionBtnClick(type: string) {
   overflow: hidden;
 }
 
+/* ── Initial view ─────────────────────────────────────────────── */
 .main-wrapper {
   flex: 1;
   display: flex;
@@ -131,6 +199,17 @@ function handleActionBtnClick(type: string) {
   gap: 48px;
 }
 
+/* ── Conversation view ─────────────────────────────────────────── */
+.conversation-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+/* Action buttons */
 .qa-action-btn {
   display: inline-flex;
   align-items: center;
@@ -156,8 +235,28 @@ function handleActionBtnClick(type: string) {
   box-shadow: none;
 }
 
-.qa-btn-icon {
-  flex-shrink: 0;
-  color: inherit;
+.new-chat-btn {
+  color: #888;
+}
+
+.new-chat-btn:hover {
+  color: #3761ff;
+  background: #f0f7ff;
+}
+
+/* View transition */
+.view-fade-enter-active,
+.view-fade-leave-active {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.view-fade-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.view-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 </style>

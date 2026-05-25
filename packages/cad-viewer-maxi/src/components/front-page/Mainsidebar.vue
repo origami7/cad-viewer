@@ -58,8 +58,9 @@
           >
             <div
               v-for="(item, index) in historyItems"
-              :key="index"
-              class="history-item"
+              :key="item.id"
+              :class="['history-item', { active: activeHistoryTab === 'qa' && activeConvId === item.id }]"
+              @click="handleHistoryItemClick(item.id)"
             >
               <span class="history-title">{{ item.title }}</span>
               <!-- project tab: 删除按钮 -->
@@ -70,13 +71,21 @@
               >
                 <Delete />
               </el-icon>
-              <!-- qa/bim tab: 收藏按钮 -->
+              <!-- qa tab: 删除按钮 -->
+              <el-icon
+                v-else-if="activeHistoryTab === 'qa'"
+                class="history-delete"
+                @click.stop="handleQaDelete(item.id)"
+              >
+                <Delete />
+              </el-icon>
+              <!-- bim tab: 删除按钮 -->
               <el-icon
                 v-else
-                :class="['history-star', { starred: item.starred }]"
-                @click.stop="toggleStar(index)"
+                class="history-delete"
+                @click.stop="handleBimDelete(index)"
               >
-                <Star />
+                <Delete />
               </el-icon>
             </div>
             <div v-if="projectLoading" class="history-loading">
@@ -146,7 +155,6 @@ import {
   Odometer,
   Plus,
   QuestionFilled,
-  Star,
   User
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -157,6 +165,12 @@ import { isLoggedIn, logout, user } from '@/store'
 
 const props = defineProps<{
   collapsed?: boolean
+  qaConversations?: {
+    conversations: { value: { id: string; title: string; starred: boolean }[] }
+    activeConversationId?: { value: string | null }
+    loadMessages: (id: string) => void
+    removeConversation: (id: string) => Promise<void>
+  }
 }>()
 
 const emit = defineEmits<{
@@ -165,6 +179,7 @@ const emit = defineEmits<{
   'new-project': []
   'login': []
   'logout': []
+  'qa-conversation-select': [id: string]
 }>()
 
 const toggleCollapse = () => {
@@ -261,36 +276,67 @@ const handleUserCommand = (command: string) => {
   }
 }
 
-// QA 和 BIM 仍用 mock 数据
-const qaHistoryItems = ref([
-  { title: '消防喷淋系统设计规范有哪些？', starred: true },
-  { title: '消火栓间距如何计算？', starred: false },
-  { title: '火灾自动报警系统布线要求', starred: false }
-])
-
+// BIM 仍用 mock 数据
 const bimHistoryItems = ref([
   { title: '深圳南山区XX写字楼BIM模型', starred: false },
   { title: '广州天河区XX购物中心BIM...', starred: true },
   { title: '杭州西湖区XX酒店BIM模型...', starred: false }
 ])
 
+// QA 历史记录：来自共享 composable
+const qaHistoryItems = computed(() =>
+  props.qaConversations?.conversations.value ?? [],
+)
+
 // 根据当前 Tab 过滤历史记录
 const historyItems = computed(() => {
   if (!isLoggedIn.value) return []
   if (activeHistoryTab.value === 'project') {
-    return projectRecords.value.map((r) => ({ title: r.projectName, starred: false }))
+    return projectRecords.value.map((r) => ({ id: String(r.id), title: r.projectName }))
   }
   if (activeHistoryTab.value === 'qa') return qaHistoryItems.value
-  return bimHistoryItems.value
+  return bimHistoryItems.value.map((item, idx) => ({ id: String(idx), title: item.title }))
 })
 
-// 收藏切换（仅 QA/BIM 有收藏，project 暂时不做）
-const toggleStar = (index: number) => {
+const activeConvId = computed(() => props.qaConversations?.activeConversationId?.value ?? null)
+
+// QA 历史项点击：加载对话
+function handleHistoryItemClick(id: string) {
   if (activeHistoryTab.value === 'qa') {
-    qaHistoryItems.value[index].starred = !qaHistoryItems.value[index].starred
-  } else if (activeHistoryTab.value === 'bim') {
-    bimHistoryItems.value[index].starred = !bimHistoryItems.value[index].starred
+    props.qaConversations?.loadMessages(id)
+    emit('qa-conversation-select', id)
   }
+}
+
+// QA 删除对话
+async function handleQaDelete(id: string) {
+  try {
+    await ElMessageBox.confirm(
+      '确定要删除该对话吗？删除后不可恢复。',
+      '确认删除',
+      {
+        confirmButtonText: '删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+        confirmButtonClass: 'delete-confirm-btn',
+      }
+    )
+  }
+  catch {
+    return
+  }
+  try {
+    await props.qaConversations?.removeConversation(id)
+    ElMessage.success('删除成功')
+  }
+  catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '删除失败')
+  }
+}
+
+// BIM 删除（mock）
+function handleBimDelete(index: number) {
+  bimHistoryItems.value.splice(index, 1)
 }
 
 // 删除项目（仅 project tab 下有效）

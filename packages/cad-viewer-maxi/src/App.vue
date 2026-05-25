@@ -10,9 +10,11 @@
         <div v-if="!store.selectedFile" key="frontpage" class="upload-screen">
           <Mainsidebar
             v-model:collapsed="sidebarCollapsed"
+            :qa-conversations="qaConversations"
             @navigate="handleNavigate"
             @new-project="handleNewProject"
             @login="handleLogin"
+            @qa-conversation-select="handleConversationSelect"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
@@ -32,9 +34,11 @@
         <div v-if="!store.selectedFile" class="upload-screen">
           <Mainsidebar
             v-model:collapsed="sidebarCollapsed"
+            :qa-conversations="qaConversations"
             @navigate="handleNavigate"
             @new-project="handleNewProject"
             @login="handleLogin"
+            @qa-conversation-select="handleConversationSelect"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
@@ -67,6 +71,8 @@ import Frontpage from './pages/Frontpage.vue'
 import QaFrontpage from './pages/QaFrontpage.vue'
 import Officialpage from './pages/Officialpage.vue'
 import { store } from './store'
+import { useConversations } from './composables/front-page/useConversations'
+import { isLoggedIn } from './store'
 
 const route = useRoute()
 const showOfficial = computed(() => route.path === '/official')
@@ -74,16 +80,27 @@ const showTransition = ref(false)
 const sidebarCollapsed = ref(false)
 const loginModalVisible = ref(false)
 
-// 当前活跃的前台页面：'quantity' (工程算量) | 'qa' (知识问答)
-type FrontView = 'quantity' | 'qa'
-const activeView = ref<FrontView>('quantity')
+// ─── 知识问答对话状态（跨 Mainsidebar / QaFrontpage 共享） ──────────────────────
+const qaConversations = useConversations()
 
-// 初始化 activeView
+// 有新对话时通知侧边栏刷新列表
+watch(
+  () => qaConversations.conversations.value.length,
+  () => {
+    if (isLoggedIn.value) {
+      qaConversations.loadList()
+    }
+  },
+)
+
+const activeView = ref<'quantity' | 'qa'>('quantity')
+
 watch(
   () => route.path,
   (path) => {
     if (path === '/qa') {
       activeView.value = 'qa'
+      if (isLoggedIn.value) qaConversations.loadList()
     }
     else {
       activeView.value = 'quantity'
@@ -99,7 +116,8 @@ const currentPageComponent = computed(() => {
 const currentPageProps = computed(() => {
   if (activeView.value === 'qa') {
     return {
-      onQuestionSubmit: handleQuestionSubmit,
+      conversations: qaConversations,
+      onConversationCreated: handleConversationCreated,
     }
   }
   return {
@@ -116,12 +134,16 @@ onMounted(() => {
 })
 
 const handleNavigate = (path: string) => {
-  if (path === '/qa') {
-    activeView.value = 'qa'
-  }
-  else {
-    activeView.value = 'quantity'
-  }
+  if (path === '/qa') activeView.value = 'qa'
+  else activeView.value = 'quantity'
+}
+
+const handleConversationSelect = (id: string) => {
+  qaConversations.loadMessages(id)
+}
+
+const handleConversationCreated = () => {
+  if (isLoggedIn.value) qaConversations.loadList()
 }
 
 const handleLoginRequired = () => {
@@ -133,10 +155,6 @@ const handleLogin = () => {
   loginModalVisible.value = true
 }
 
-const handleQuestionSubmit = (text: string) => {
-  // TODO: 会话新建逻辑
-  ElMessage.info(`收到问题：${text}`)
-}
 
 const handleFileSubmit = async (file: File | null, text: string, ossUrl: string) => {
   if (!file) return
@@ -145,16 +163,13 @@ const handleFileSubmit = async (file: File | null, text: string, ossUrl: string)
   if (ossUrl) {
     try {
       const projectIdStr = await createProject(file.name, ossUrl)
-      // 后端 projectId 为数字字符串，统一转为 number 存储
       store.projectId = Number(projectIdStr)
-      // 项目名为文件名去掉扩展名
       store.projectName = file.name.replace(/\.[^.]+$/, '')
       store.selectedFile = file
     }
     catch (err) {
       store.uploadError = err instanceof Error ? err.message : '创建项目失败'
       ElMessage.error(store.uploadError)
-      // 留在上传页，不跳转
     }
   }
   else {
@@ -175,8 +190,6 @@ const handleNewProject = () => {
 </script>
 
 <script lang="ts">
-// TypeScript augmentation so <component :is> with dynamic props doesn't warn
-// These are consumed via v-bind="currentPageProps"
 export default {}
 </script>
 
