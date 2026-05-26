@@ -16,7 +16,6 @@
             @new-project="handleNewProject"
             @login="handleLogin"
             @qa-conversation-select="handleConversationSelect"
-            @refresh-list="handleRefreshProjectList"
             @project-select="handleProjectSelect"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />
@@ -44,7 +43,6 @@
             @new-project="handleNewProject"
             @login="handleLogin"
             @qa-conversation-select="handleConversationSelect"
-            @refresh-list="handleRefreshProjectList"
             @project-select="handleProjectSelect"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />

@@ -61,7 +61,7 @@
               :key="item.id"
               :class="['history-item', {
                 active: (activeHistoryTab === 'qa' && activeConvId === item.id) ||
-                         (activeHistoryTab === 'project' && activeProjectId === item.id)
+                         (activeHistoryTab === 'project' && activeProjectId === Number(item.id))
               }]"
               @click="handleHistoryItemClick(item.id)"
             >
@@ -626,11 +626,50 @@ defineExpose({
   justify-content: space-between;
   padding: 10px 4px;
   border-bottom: 1px solid #f5f5f5;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  position: relative;
+}
+
+.history-item:hover {
+  background-color: #f0f5ff;
+}
+
+.history-item:hover .history-title {
+  color: #3761ff;
+}
+
+.history-item:hover .history-delete {
+  opacity: 1;
+}
+
+.history-item.active {
+  background-color: #e8eeff;
+}
+
+.history-item.active .history-title {
+  color: #3761ff;
+  font-weight: 600;
+}
+
+.history-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  background-color: #3761ff;
+  border-radius: 0 2px 2px 0;
 }
 
 .history-item:last-child {
   border-bottom: none;
 }
+
+/* 选中态左侧指示条 */
 
 .history-title {
   flex: 1;
