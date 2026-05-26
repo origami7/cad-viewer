@@ -116,10 +116,10 @@ export async function getConversationList(
         'Content-Type': 'application/json',
         ...authHeaders(),
       },
-      body: JSON.stringify({
-        pageNum: params.pageNum ?? 1,
-        pageSize: params.pageSize ?? 5,
-      }),
+        body: JSON.stringify({
+          pageNum: params.pageNum ?? 1,
+          pageSize: params.pageSize ?? 10,
+        }),
     })
 
     if (!response.ok) throw new Error(`网络错误: ${response.status}`)

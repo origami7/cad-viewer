@@ -81,32 +81,33 @@ export function useConversations() {
    */
   async function sendMessage(question: string): Promise<void> {
     sending.value = true
+    let pendingId: string | null = null
 
     try {
       if (!activeConversationId.value) {
-        // 步骤 1：create — 创建对话项目（title 仅为标题）
+        // 步骤 1：create — 创建对话项目（仅创建项目，不触发任务）
         const conv = await createConversation(question.slice(0, 20))
         activeConversationId.value = conv.projectId
         activeMessages.value = []
-        // 插入用户消息占位（等待轮询填充完整 record）
+
+        // 步骤 2：ask — 提交问题，后端写入 UserRecord，返回 buzTaskId
+        const { buzTaskId } = await askQuestion(conv.projectId, question)
+
+        // 步骤 3：get — 轮询，直到 buzTaskId 对应的记录出现且 answer 有值
+        pendingId = `pending-${buzTaskId}`
         activeMessages.value.push({
-          id: 'pending-user',
+          id: pendingId,
           role: 'user',
           content: question,
           createdAt: new Date(),
         })
-
-        // 步骤 2：ask — 提交问题，返回 buzTaskId
-        const { buzTaskId } = await askQuestion(conv.projectId, question)
-
-        // 步骤 3：get — 轮询，直到 buzTaskId 对应的记录出现且 answer 有值
         await pollForAnswer(conv.projectId, buzTaskId)
       }
       else {
-        // 有对话 ID，直接 ask + 轮询
         const { buzTaskId } = await askQuestion(activeConversationId.value, question)
+        pendingId = `pending-${buzTaskId}`
         activeMessages.value.push({
-          id: 'pending-user',
+          id: pendingId,
           role: 'user',
           content: question,
           createdAt: new Date(),
@@ -114,8 +115,13 @@ export function useConversations() {
         await pollForAnswer(activeConversationId.value, buzTaskId)
       }
     }
-    finally {
+    catch (err) {
+      // ask 或轮询出错，移除 pending 消息避免残留
+      if (pendingId) {
+        activeMessages.value = activeMessages.value.filter((m) => m.id !== pendingId)
+      }
       sending.value = false
+      throw err
     }
   }
 

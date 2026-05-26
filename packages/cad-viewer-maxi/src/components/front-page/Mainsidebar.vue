@@ -312,7 +312,6 @@ const activeProjectId = ref<number | null>(null)
 // QA 历史项点击：加载对话
 function handleHistoryItemClick(id: string | number) {
   if (activeHistoryTab.value === 'qa') {
-    props.qaConversations?.loadMessages(Number(id))
     emit('qa-conversation-select', String(id))
   }
   else if (activeHistoryTab.value === 'project') {
