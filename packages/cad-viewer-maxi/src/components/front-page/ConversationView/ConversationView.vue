@@ -90,18 +90,39 @@ function handleScroll() {
 .conversation-view {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 0;
   scroll-behavior: smooth;
+  padding-bottom: 180px;
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
+/* 滚动条（贴紧屏幕最右侧边缘） */
+.conversation-view::-webkit-scrollbar {
+  width: 6px;
+}
+
+.conversation-view::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.conversation-view::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+.conversation-view::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
 }
 
 .messages-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 1200px;
+  max-width: 900px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 24px 60px 0;
   min-height: 100%;
+  box-sizing: border-box;
   position: relative;
 }
 
@@ -118,15 +139,15 @@ function handleScroll() {
 }
 
 .scroll-bottom-btn {
-  position: sticky;
-  bottom: 8px;
+  position: absolute;
+  bottom: 100px;
   left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  margin: 0 auto;
   border: none;
   border-radius: 50%;
   background-color: #ffffff;
@@ -139,7 +160,7 @@ function handleScroll() {
 .scroll-bottom-btn:hover {
   background-color: #f0f7ff;
   color: #3761ff;
-  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
 .bubble-enter-active {

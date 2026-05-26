@@ -25,7 +25,7 @@
       <el-input
         :model-value="modelValue"
         type="textarea"
-        :rows="4"
+        :rows="3"
         :placeholder="placeholder"
         resize="none"
         class="chat-input"

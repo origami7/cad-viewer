@@ -41,39 +41,46 @@
         </div>
 
         <!-- 对话视图 -->
-        <div v-else key="conversation" class="conversation-wrapper">
+        <div v-else key="conversation" class="conversation-body">
           <ConversationView :messages="messages" :sending="sending" />
 
-          <!-- 对话视图中的输入框 -->
-          <ChatInputArea
-            v-model="inputText"
-            placeholder="继续提问..."
-            :show-upload-btn="false"
-            @send="handleSend"
-          >
-            <template #actions>
-              <el-button class="qa-action-btn" @click="handleActionBtn('施工组织设计')">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
-                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                施工组织设计
-              </el-button>
-              <el-button class="qa-action-btn" @click="handleActionBtn('招标文件')">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
-                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                招标文件
-              </el-button>
-              <el-button class="qa-action-btn new-chat-btn" @click="handleNewChat">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                新建对话
-              </el-button>
-            </template>
-          </ChatInputArea>
+          <!-- 底部悬浮输入框 -->
+          <div class="conversation-footer">
+            <!-- 渐变遮罩层（不阻挡滚动） -->
+            <div class="conversation-input-wrap">
+              <div class="conversation-input-section">
+                <ChatInputArea
+                  v-model="inputText"
+                  placeholder="继续提问..."
+                  :show-upload-btn="false"
+                  @send="handleSend"
+                >
+                  <template #actions>
+                    <el-button class="qa-action-btn" @click="handleActionBtn('施工组织设计')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      施工组织设计
+                    </el-button>
+                    <el-button class="qa-action-btn" @click="handleActionBtn('招标文件')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      招标文件
+                    </el-button>
+                    <el-button class="qa-action-btn new-chat-btn" @click="handleNewChat">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      新建对话
+                    </el-button>
+                  </template>
+                </ChatInputArea>
+              </div>
+            </div>
+          </div>
         </div>
       </Transition>
     </el-main>
@@ -136,14 +143,14 @@ function handleActionBtn(type: string) {
 async function handleSend(text: string) {
   if (!text.trim()) return
 
+  inputText.value = ''
+
   try {
     await props.conversations.sendMessage(text)
   }
   catch (err) {
     ElMessage.error(err instanceof Error ? err.message : '发送失败')
   }
-
-  inputText.value = ''
 }
 
 async function handleNewChat() {
@@ -171,6 +178,40 @@ async function handleNewChat() {
   overflow: hidden;
 }
 
+/* ── 对话视图主体（全宽滚动区域）────────────────────────────── */
+.conversation-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* ── 对话视图底部悬浮输入框 ───────────────────────────────── */
+/* 绝对定位抽离文档流，滚动条才能贯穿到底 */
+.conversation-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  padding: 0 60px 24px;
+}
+
+/* 渐变遮罩：消息滚动到输入框背后时，从上往下渐变淡出到页面底色 */
+.conversation-input-wrap {
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, #f6f8fa 80px);
+}
+
+/* 输入框本体：恢复交互 */
+.conversation-input-section {
+  pointer-events: auto;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
 /* ── Initial view ─────────────────────────────────────────────── */
 .main-wrapper {
   flex: 1;
@@ -183,40 +224,7 @@ async function handleNewChat() {
   margin: 0 auto;
   width: 100%;
   gap: 48px;
-}
-
-/* ── Conversation view ─────────────────────────────────────────── */
-.conversation-wrapper {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  max-width: 100%;
-}
-
-/* 滚动条美化 */
-.conversation-wrapper ::-webkit-scrollbar {
-  width: 6px;
-}
-
-.conversation-wrapper ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.conversation-wrapper ::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 3px;
-}
-
-.conversation-wrapper ::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
-}
-
-/* Firefox */
-.conversation-wrapper {
-  scrollbar-width: thin;
-  scrollbar-color: #d1d5db transparent;
+  min-height: 0;
 }
 
 /* Action buttons */
