@@ -406,7 +406,7 @@ const STEP_LOG_MESSAGES: Record<string, string> = {
   'drawing-split':           '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后',
   'component-identify':     '构件识别：正在进行设备、管道、立管识别，请稍后',
   'inference-property':     '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
-  'other-component-complete': '其他构件生成：正在进行',
+  'other-component-complete': '其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
 }
 
 /** 各步骤完成时的成功文案 */
