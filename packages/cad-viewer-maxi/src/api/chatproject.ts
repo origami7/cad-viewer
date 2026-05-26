@@ -132,6 +132,29 @@ export async function getConversationList(
   }
 }
 
+// ─── 提交问答 ──────────────────────────────────────────────────────────────────
+
+export interface ChatAskResponse {
+  buzTaskId: string
+}
+
+export async function askQuestion(projectId: number, question: string): Promise<ChatAskResponse> {
+  const response = await fetch(`${BASE_URL}/chatProject/ask`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ projectId, question }),
+  })
+
+  if (!response.ok) throw new Error(`网络错误: ${response.status}`)
+  const result: ApiResponse<ChatAskResponse> = await response.json()
+  if (result.code !== 200) throw new Error(result.msg || '提交问答失败')
+  if (!result.data) throw new Error('提交问答失败：无返回数据')
+  return result.data
+}
+
 // ─── 查询对话项目详情（含消息记录）───────────────────────────────────────────
 
 export interface UserRecord {
@@ -141,6 +164,7 @@ export interface UserRecord {
   taskStatus: number
   content: string
   answer: string
+  sources: string
   projectId: number
   createTime: string
   updateTime: string

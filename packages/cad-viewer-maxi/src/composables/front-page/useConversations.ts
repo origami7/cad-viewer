@@ -1,22 +1,35 @@
 import { ref } from 'vue'
 import {
+  askQuestion,
   createConversation,
   deleteConversation,
-  getConversationList,
   getConversationDetail,
+  getConversationList,
   type ChatProjectRecord,
+  type UserRecord,
 } from '@/api/chatproject'
 import type { Message } from '@/types/conversation'
 
-function toMessages(records: { id: number; buzTaskId: string; taskType: number; taskStatus: number; content: string; answer: string; createTime: string; updateTime: string }[]): Message[] {
+const MAX_POLL_ROUNDS = 60
+const POLL_INTERVAL_MS = 3000
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function parseRecordToMessage(record: UserRecord): Message {
+  return {
+    id: String(record.id),
+    role: 'user',
+    content: record.content,
+    createdAt: new Date(record.createTime),
+  }
+}
+
+function parseRecordsToMessages(records: UserRecord[]): Message[] {
   const messages: Message[] = []
   for (const record of records) {
-    messages.push({
-      id: String(record.id),
-      role: 'user',
-      content: record.content,
-      createdAt: new Date(record.createTime),
-    })
+    messages.push(parseRecordToMessage(record))
     if (record.answer) {
       messages.push({
         id: `ai-${record.id}`,
@@ -28,9 +41,6 @@ function toMessages(records: { id: number; buzTaskId: string; taskType: number; 
   }
   return messages
 }
-
-const MAX_POLL_ROUNDS = 20
-const POLL_INTERVAL_MS = 1500
 
 export function useConversations() {
   const conversations = ref<{
@@ -47,7 +57,7 @@ export function useConversations() {
   async function loadList() {
     loadingList.value = true
     try {
-      const records = await getConversationList({ pageSize: 5 })
+      const records = await getConversationList({ pageSize: 50 })
       conversations.value = records.map((r: ChatProjectRecord) => ({
         id: r.id,
         title: r.title,
@@ -64,31 +74,44 @@ export function useConversations() {
   }
 
   /**
-   * 发送用户消息（创建/追加对话后，等待 AI 回复）
-   * - 若无 activeConversationId：创建新对话 → 轮询 getConversationDetail 直到有 UserRecord
-   * - 若有 activeConversationId：追加消息后轮询直到出现新消息
+   * 发送用户消息（create → ask → get 轮询三步走）
+   *
+   * - 无 activeConversationId：新建对话项目 → 提交问题 → 轮询等待 AI 回复
+   * - 有 activeConversationId：直接追加问题 → 轮询等待 AI 回复
    */
-  async function sendMessage(content: string): Promise<void> {
+  async function sendMessage(question: string): Promise<void> {
     sending.value = true
 
     try {
       if (!activeConversationId.value) {
-        // 新建对话（后端创建 ChatProject + UserRecord，异步生成 AI 回复）
-        const record = await createConversation(content)
-        const convId = record.projectId
-        activeConversationId.value = convId
+        // 步骤 1：create — 创建对话项目（title 仅为标题）
+        const conv = await createConversation(question.slice(0, 20))
+        activeConversationId.value = conv.projectId
         activeMessages.value = []
+        // 插入用户消息占位（等待轮询填充完整 record）
+        activeMessages.value.push({
+          id: 'pending-user',
+          role: 'user',
+          content: question,
+          createdAt: new Date(),
+        })
 
-        // 标题用内容前20字
-        const conv = conversations.value.find((c) => c.id === convId)
-        if (conv) conv.title = content.slice(0, 20)
+        // 步骤 2：ask — 提交问题，返回 buzTaskId
+        const { buzTaskId } = await askQuestion(conv.projectId, question)
 
-        // 轮询等待后端 AI 回复出现
-        await pollForMessages(convId, 0)
+        // 步骤 3：get — 轮询，直到 buzTaskId 对应的记录出现且 answer 有值
+        await pollForAnswer(conv.projectId, buzTaskId)
       }
       else {
-        // 继续对话：追加消息后轮询
-        await pollForMessages(activeConversationId.value, activeMessages.value.length)
+        // 有对话 ID，直接 ask + 轮询
+        const { buzTaskId } = await askQuestion(activeConversationId.value, question)
+        activeMessages.value.push({
+          id: 'pending-user',
+          role: 'user',
+          content: question,
+          createdAt: new Date(),
+        })
+        await pollForAnswer(activeConversationId.value, buzTaskId)
       }
     }
     finally {
@@ -97,29 +120,38 @@ export function useConversations() {
   }
 
   /**
-   * 轮询 getConversationDetail，直到 records 数量超过 minExpected
+   * 轮询 getConversationDetail，直到找到指定 buzTaskId 的记录且 answer 有值
    */
-  async function pollForMessages(convId: number, minExpected: number): Promise<void> {
+  async function pollForAnswer(convId: number, buzTaskId: string): Promise<void> {
     for (let i = 0; i < MAX_POLL_ROUNDS; i++) {
       await delay(POLL_INTERVAL_MS)
+
+      let detail
       try {
-        const detail = await getConversationDetail({ id: convId, pageSize: 50 })
-        const msgs = toMessages(detail.userRecords.records)
-        if (msgs.length > minExpected) {
-          activeMessages.value = msgs
-          // 更新侧边栏对话标题
-          const conv = conversations.value.find((c) => c.id === convId)
-          if (conv && conv.title === '新对话') {
-            conv.title = msgs[0]?.content.slice(0, 20) ?? conv.title
-          }
-          return
-        }
+        detail = await getConversationDetail({ id: convId, pageSize: 50 })
       }
       catch {
-        // 轮询出错继续等待
+        continue
+      }
+
+      const record = detail.userRecords.records.find((r) => r.buzTaskId === buzTaskId)
+
+      if (record?.answer) {
+        // AI 回复到达，替换 pending-user 消息
+        activeMessages.value = parseRecordsToMessages(detail.userRecords.records)
+        return
+      }
+
+      // 仍无 answer 但有新记录（可能是其他轮询），同步消息状态防止 UI 空白
+      if (detail.userRecords.records.length > 0) {
+        const msgs = parseRecordsToMessages(detail.userRecords.records)
+        if (msgs.length > activeMessages.value.length) {
+          activeMessages.value = msgs
+        }
       }
     }
-    // 轮询耗尽，追加一条提示
+
+    // 轮询耗尽，追加超时提示
     activeMessages.value.push({
       id: `err-${Date.now()}`,
       role: 'assistant',
@@ -133,7 +165,7 @@ export function useConversations() {
     activeMessages.value = []
     try {
       const detail = await getConversationDetail({ id: conversationId, pageSize: 50 })
-      activeMessages.value = toMessages(detail.userRecords.records)
+      activeMessages.value = parseRecordsToMessages(detail.userRecords.records)
     }
     catch {
       activeMessages.value = []
@@ -160,8 +192,4 @@ export function useConversations() {
     loadMessages,
     removeConversation,
   }
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
