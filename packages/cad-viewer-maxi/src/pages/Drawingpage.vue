@@ -345,7 +345,7 @@ let canvasReadyCalled = false
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
   { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
   { id: 'drawing-split',           name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
-  { id: 'component-identify',      name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
+  { id: 'circuit_detection_node', name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
   { id: 'inference-property',      name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
   { id: 'other-component-complete',name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
 ]
@@ -354,7 +354,7 @@ const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
 const backendNodeToStepId: Record<string, string> = {
   'drawing-pre':            'drawing-pre',
   'drawing-split':         'drawing-split',
-  'component-identify':     'component-identify',
+  'circuit_detection_node':     'circuit_detection_node',
   'inference-property':    'inference-property',
   'other-component-complete': 'other-component-complete',
 }
@@ -404,7 +404,7 @@ function abortPolling() {
 const STEP_LOG_MESSAGES: Record<string, string> = {
   'drawing-pre':             '图纸预处理：正在进行图纸清洗、渲染、格式转化，请稍后',
   'drawing-split':           '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后',
-  'component-identify':     '构件识别：正在进行设备、管道、立管识别，请稍后',
+  'circuit_detection_node':     '构件识别：正在进行设备、管道、立管识别，请稍后',
   'inference-property':     '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
   'other-component-complete': '其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
 }
@@ -413,7 +413,7 @@ const STEP_LOG_MESSAGES: Record<string, string> = {
 const STEP_SUCCESS_MESSAGES: Record<string, string> = {
   'drawing-pre':             '图纸预处理：图纸清洗、渲染、格式转换成功，下一步进行图纸划分。',
   'drawing-split':           '图纸划分：楼层信息读取成功，图纸分割和自动定位成功，下一步进行构件识别。',
-  'component-identify':     '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
+  'circuit_detection_node':     '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
   'inference-property':     '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
   'other-component-complete': '其他构件生成：管件、支架、套管等推理成功。',
 }
@@ -555,7 +555,7 @@ async function _poll(projectId: number) {
     const hasFailed = detail.details.some((d) => d.status === '3')
 
     // ─── 构件清单轮询 ───────────────────────────────────────────────────
-    const componentStep = detail.details.find((d) => d.node === 'component-identify')
+    const componentStep = detail.details.find((d) => d.node === 'circuit_detection_node')
     const componentRunning = componentStep?.status === '2'
     const componentCompleted = componentStep?.status === '1'
 

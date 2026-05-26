@@ -453,7 +453,7 @@ const emit = defineEmits<{
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTime'>[] = [
   { id: 'drawing-pre',              name: '预处理',         timeWindow: 0, estimatedDuration: 20  },
   { id: 'drawing-split',            name: '图纸划分',       timeWindow: 0, estimatedDuration: 120 },
-  { id: 'component-identify',       name: '构件识别',       timeWindow: 0, estimatedDuration: 60  },
+  { id: 'circuit_detection_node', name: '构件识别',       timeWindow: 0, estimatedDuration: 60  },
   { id: 'inference-property',       name: '属性规格推理',   timeWindow: 0, estimatedDuration: 120 },
   { id: 'other-component-complete', name: '其他构件生成',   timeWindow: 0, estimatedDuration: 120 },
 ]

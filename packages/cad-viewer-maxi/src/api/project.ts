@@ -151,7 +151,7 @@ export interface ProjectDetail {
 export interface ProjectWorkflowDetail {
   id: number
   processId: number
-  /** node identifier: 'drawing-pre' | 'drawing-split' | 'component-identify' | 'inference-property' | 'other-component-complete' */
+  /** node identifier: 'drawing-pre' | 'drawing-split' | 'circuit_detection_node' | 'inference-property' | 'other-component-complete' */
   node: string
   /** status: '0'=WAIT, '1'=COMPLETE, '2'=RUNNING, '3'=FAIL (backend sends as string) */
   status: string
