@@ -38,7 +38,18 @@
           <el-icon><Paperclip /></el-icon>
           上传图纸
         </el-button>
-        <el-button type="primary" class="send-btn" @click="handleSend">
+        <el-tooltip
+          v-if="showUploadBtn && (!showFileTag || !fileName)"
+          content="请先上传图纸"
+          placement="top"
+          effect="light"
+        >
+          <el-button type="primary" class="send-btn send-btn--disabled" disabled>
+            <el-icon><Promotion /></el-icon>
+            发送
+          </el-button>
+        </el-tooltip>
+        <el-button v-else type="primary" class="send-btn" @click="handleSend">
           <el-icon><Promotion /></el-icon>
           发送
         </el-button>
@@ -248,6 +259,17 @@ function handleSend() {
 
 .send-btn .el-icon {
   margin-right: 6px;
+}
+
+.send-btn--disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.send-btn--disabled:hover {
+  background: #3761ff;
+  transform: none;
+  box-shadow: none;
 }
 
 /* QA mode: align action buttons to the left, send to the right */

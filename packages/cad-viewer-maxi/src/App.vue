@@ -1,5 +1,5 @@
 <template>
-  <div id="app-root">
+  <div id="app-root" v-loading="historyLoading" element-loading-text="正在拉取历史图纸...">
     <!-- Official page 全屏显示 -->
     <Officialpage v-if="showOfficial" />
 
@@ -95,6 +95,10 @@ const showTransition = ref(false)
 const sidebarCollapsed = ref(false)
 const loginModalVisible = ref(false)
 const mainsidebarRef = ref<InstanceType<typeof Mainsidebar> | null>(null)
+
+// ─── 历史项目加载状态 ──────────────────────────────────────────────────────────────
+/** 正在从历史记录拉取图纸文件 */
+const historyLoading = ref(false)
 
 // ─── BIM 弹窗状态 ──────────────────────────────────────────────────────────────
 const bimModalVisible = ref(false)
@@ -247,17 +251,33 @@ async function loadRemoteFile(url: string): Promise<File | null> {
 }
 
 const handleProjectSelect = async (record: import('./api/project').ProjectRecord) => {
+  if (historyLoading.value) return
+  historyLoading.value = true
+
   store.projectId = record.id
   store.projectName = record.projectName
   store.ifcUrl = record.ifcUrl || null
   store.inputText = ''
 
-  // 先把 CAD 文件 fetch 好，再设 selectedFile，切页自然发生
-  if (record.dwg2dxfUrl) {
-    store.selectedFile = await loadRemoteFile(record.dwg2dxfUrl)
+  try {
+    if (!record.dwg2dxfUrl) {
+      ElMessage.error('该历史项目暂无图纸文件，无法打开')
+      return
+    }
+
+    const file = await loadRemoteFile(record.dwg2dxfUrl)
+    if (!file) {
+      ElMessage.error('图纸文件拉取失败，请检查网络后重试')
+      return
+    }
+
+    store.selectedFile = file
   }
-  else {
-    store.selectedFile = null
+  catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '加载历史项目失败，请稍后重试')
+  }
+  finally {
+    historyLoading.value = false
   }
 }
 </script>
