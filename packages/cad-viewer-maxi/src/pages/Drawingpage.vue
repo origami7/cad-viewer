@@ -8,13 +8,17 @@
       :input-text="inputText"
       :input-file="inputFile"
       :generating-bill="generatingBill"
+      :generating-bim="generatingBim"
+      :bim-url="currentBimUrl"
       @back="handleBack"
       @send="handleSend"
       @upload="handleUploadClick"
       @remove-file="handleRemoveFile"
       @update:input-text="inputText = $event"
       @export-bill="handleExportBill"
+      @export-bim="handleExportBim"
       @open-excel="openExcelViewer"
+      @open-bim="handleOpenBim"
     />
 
     <!-- 中间：工程量清单侧边栏 -->
@@ -119,6 +123,7 @@ import { store } from '../store'
 const emit = defineEmits<{
   (e: 'back'): void
   (e: 'update:inputText', value: string): void
+  (e: 'open-bim', payload: { projectId: number | null; ifcUrl: string | null }): void
 }>()
 
 // State
@@ -136,6 +141,13 @@ const testId = ref(90)
 /** 正在生成工程量清单（按钮 loading + 轮询中） */
 const generatingBill = ref(false)
 let qtoPollTimer: ReturnType<typeof setTimeout> | null = null
+
+// ─── BIM 模型生成状态 ─────────────────────────────────────────────────
+/** 正在生成 BIM 模型（按钮 loading + 轮询中） */
+const generatingBim = ref(false)
+let bimPollTimer: ReturnType<typeof setTimeout> | null = null
+/** 当前 BIM 模型的 URL（由 pollBimUntilDone 填充） */
+const currentBimUrl = ref<string | null>(null)
 
 // ─── Excel 查看弹窗状态 ─────────────────────────────────────────────────
 const excelViewerVisible = ref(false)
@@ -881,6 +893,10 @@ const handleBack = () => {
   emit('back')
 }
 
+const handleOpenBim = () => {
+  emit('open-bim', { projectId: store.projectId, ifcUrl: currentBimUrl.value })
+}
+
 /** 停止 QTO 轮询 */
 function abortQtoPoll() {
   if (qtoPollTimer !== null) {
@@ -918,6 +934,81 @@ async function handleExportBill() {
   }
   finally {
     generatingBill.value = false
+  }
+}
+
+// ─── BIM 模型生成 ─────────────────────────────────────────────────────────
+/**
+ * 生成 BIM 模型流程：
+ * 1. 调用 qtoCreate 触发生成任务（与工程量清单共用同一接口）
+ * 2. 按钮进入 loading 状态
+ * 3. 每 3 秒轮询 qtoQuery，直到 qtoStatus 变为 1（成功）或 2（失败）
+ * 4. 成功后向消息列表追加 BIM 模型卡片
+ */
+async function handleExportBim() {
+  if (generatingBim.value) return
+  if (store.projectId === null) {
+    ElMessage.warning('项目 ID 不存在，无法生成BIM模型')
+    return
+  }
+
+  generatingBim.value = true
+  abortBimPoll()
+
+  try {
+    await qtoCreate(store.projectId)
+    await pollBimUntilDone(store.projectId)
+  }
+  catch (err) {
+    ElMessage.error((err as Error).message || '生成BIM模型失败')
+  }
+  finally {
+    generatingBim.value = false
+  }
+}
+
+async function pollBimUntilDone(projectId: number) {
+  const POLL_INTERVAL = 3000
+  const MAX_POLL_ROUNDS = 100
+
+  for (let round = 0; round < MAX_POLL_ROUNDS; round++) {
+    await delay(POLL_INTERVAL)
+
+    const detail = await qtoQuery(projectId)
+
+    if (detail.qtoStatus === 1) {
+      if (detail.bimUrl) {
+        currentBimUrl.value = detail.bimUrl
+        messages.value.push({
+          role: 'ai',
+          text: '',
+          bimCard: {
+            title: 'BIM 模型',
+            bimUrl: detail.bimUrl,
+            subtitle: 'BIM 模型已生成，点击查看详情',
+          },
+        })
+        ElMessage.success('BIM 模型生成成功')
+      }
+      else {
+        ElMessage.warning('BIM 模型已生成，但未返回链接')
+      }
+      return
+    }
+
+    if (detail.qtoStatus === 2) {
+      ElMessage.error('BIM 模型生成失败，请稍后重试')
+      return
+    }
+  }
+
+  ElMessage.warning('BIM 模型生成超时，请稍后刷新重试')
+}
+
+function abortBimPoll() {
+  if (bimPollTimer !== null) {
+    clearTimeout(bimPollTimer)
+    bimPollTimer = null
   }
 }
 

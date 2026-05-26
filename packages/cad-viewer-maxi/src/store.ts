@@ -8,6 +8,7 @@ export const store = reactive<{
   uploadError: string | null
   projectId: number | null
   projectName: string
+  ifcUrl: string | null
 }>({
   selectedFile: null,
   inputText: '',
@@ -15,6 +16,7 @@ export const store = reactive<{
   uploadError: null,
   projectId: null,
   projectName: '',
+  ifcUrl: null,
 })
 
 export const isLoggedIn = ref(false)
@@ -54,6 +56,7 @@ export function logout() {
   store.uploadError = null
   store.projectId = null
   store.projectName = ''
+  store.ifcUrl = null
   persistToken('')
 }
 

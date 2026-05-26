@@ -232,9 +232,14 @@
                   <el-icon v-if="!generatingBill"><ArrowRight /></el-icon>
                   <el-icon v-else class="is-loading"><Loading /></el-icon>
                 </button>
-                <button class="action-btn" @click="emit('export-bim')">
-                  <span>生成BIM模型</span>
-                  <el-icon><ArrowRight /></el-icon>
+                <button
+                  class="action-btn action-btn--bim"
+                  :disabled="generatingBim"
+                  @click="emit('export-bim')"
+                >
+                  <span>{{ generatingBim ? '正在生成BIM模型...' : '生成BIM模型' }}</span>
+                  <el-icon v-if="!generatingBim"><ArrowRight /></el-icon>
+                  <el-icon v-else class="is-loading"><Loading /></el-icon>
                 </button>
               </div>
             </div>
@@ -261,6 +266,28 @@
                 </div>
               </div>
               <div class="qto-card__arrow">
+                <el-icon><ArrowRight /></el-icon>
+              </div>
+            </div>
+          </template>
+
+          <!-- ── AI BIM 模型卡片 ─────────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && msg.bimCard">
+            <div class="bim-card" @click="handleOpenBim">
+              <div class="bim-card__icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline points="3.27,6.96 12,12.01 20.73,6.96" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="12" y1="22.08" x2="12" y2="12" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="bim-card__body">
+                <div class="bim-card__title">{{ msg.bimCard.title }}</div>
+                <div v-if="msg.bimCard.subtitle" class="bim-card__subtitle">
+                  {{ msg.bimCard.subtitle }}
+                </div>
+              </div>
+              <div class="bim-card__arrow">
                 <el-icon><ArrowRight /></el-icon>
               </div>
             </div>
@@ -343,6 +370,8 @@ export interface ChatMessage {
   isProgress?: boolean
   /** 工程量清单结果卡片（role='ai' 时使用） */
   qtoCard?: QtoCardData
+  /** BIM 模型结果卡片（role='ai' 时使用） */
+  bimCard?: BimCardData
 }
 
 /** 工程量清单卡片数据 */
@@ -351,6 +380,16 @@ export interface QtoCardData {
   title: string
   /** Excel 下载地址 */
   excelUrl: string
+  /** 副标题 / 描述文本 */
+  subtitle?: string
+}
+
+/** BIM 模型卡片数据 */
+export interface BimCardData {
+  /** 卡片标题 */
+  title: string
+  /** BIM 模型文件地址 */
+  bimUrl: string
   /** 副标题 / 描述文本 */
   subtitle?: string
 }
@@ -388,6 +427,10 @@ const props = defineProps<{
   inputFile: File | null
   /** 正在生成工程量清单（按钮 loading 状态） */
   generatingBill: boolean
+  /** 正在生成 BIM 模型（按钮 loading 状态） */
+  generatingBim: boolean
+  /** 当前项目的 IFC 模型地址（生成BIM后由后端返回） */
+  bimUrl?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -401,6 +444,8 @@ const emit = defineEmits<{
   'export-bim': []
   /** 打开 Excel 查看弹窗 */
   'open-excel': [url: string, title?: string]
+  /** 打开 BIM 查看器弹窗 */
+  'open-bim': [payload: { projectId: number | null; ifcUrl: string | null }]
 }>()
 
 // ─── Fixed 5-step plan ───────────────────────────────────────────────────────
@@ -579,6 +624,11 @@ onUnmounted(() => {
   document.removeEventListener('mousemove', onResizeMove)
   document.removeEventListener('mouseup', onResizeEnd)
 })
+
+/** 点击 BIM 卡片触发 BIM 查看器弹窗 */
+const handleOpenBim = () => {
+  emit('open-bim', { projectId: null, ifcUrl: props.bimUrl ?? null })
+}
 </script>
 
 <style scoped>
@@ -1171,5 +1221,87 @@ onUnmounted(() => {
 .qto-card:hover .qto-card__arrow {
   color: #3761ff;
   transform: translateX(3px);
+}
+
+/* ── BIM 模型卡片 ─────────────────────────────────────────────────────────── */
+.bim-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  background: #fff8f0;
+  border: 1px solid #ffe0b2;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.bim-card:hover {
+  border-color: #ff7c00;
+  background: #fff3e0;
+}
+
+.bim-card__icon {
+  color: #ff7c00;
+  flex-shrink: 0;
+  display: flex;
+}
+
+.bim-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.bim-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bim-card__subtitle {
+  font-size: 12px;
+  color: #666;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bim-card__arrow {
+  display: flex;
+  align-items: center;
+  color: #999;
+  flex-shrink: 0;
+  transition: color 0.2s, transform 0.2s;
+}
+
+.bim-card:hover .bim-card__arrow {
+  color: #ff7c00;
+  transform: translateX(3px);
+}
+
+/* ── BIM 生成按钮 ─────────────────────────────────────────────────────────── */
+.action-btn--bim {
+  border-color: #ffe0b2;
+}
+
+.action-btn--bim:hover {
+  background: #ff7c00;
+  border-color: #ff7c00;
+}
+
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.action-btn:disabled:hover {
+  background: #ffffff;
+  border-color: #d9e4ff;
+  color: #333;
 }
 </style>

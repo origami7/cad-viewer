@@ -10,7 +10,8 @@
 <script setup lang="ts">
 import { isLoggedIn, user } from '@/store'
 
-const props = withDefaults(defineProps<{
+// NOTE: props are auto-exposed to template via defineProps
+withDefaults(defineProps<{
   /** Title shown when user is logged in */
   title?: string
   /** Title shown when user is not logged in (defaults to title) */

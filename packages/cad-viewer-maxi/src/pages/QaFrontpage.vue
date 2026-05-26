@@ -95,10 +95,6 @@ const props = defineProps<{
   conversations: ReturnType<typeof import('@/composables/front-page/useConversations').useConversations>
 }>()
 
-const emit = defineEmits<{
-  (e: 'conversation-created'): void
-}>()
-
 const inputText = ref('')
 
 const hasConversation = computed(() => props.conversations.activeMessages.value.length > 0)

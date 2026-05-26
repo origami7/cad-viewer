@@ -49,15 +49,16 @@ function resolveIcon(name: string) {
   return ICON_MAP[name] ?? Connection
 }
 
-const props = withDefaults(defineProps<{
+const emit = defineEmits<{
+  'card-click': [card: FeatureCard, index: number]
+}>()
+
+// NOTE: cards is auto-exposed to template via defineProps (no assignment needed)
+withDefaults(defineProps<{
   cards: FeatureCard[]
 }>(), {
   cards: () => [],
 })
-
-const emit = defineEmits<{
-  'card-click': [card: FeatureCard, index: number]
-}>()
 
 function handleCardClick(card: FeatureCard, index: number) {
   emit('card-click', card, index)

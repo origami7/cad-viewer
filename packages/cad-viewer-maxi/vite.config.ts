@@ -41,6 +41,10 @@ export default defineConfig(({ command, mode }) => {
         {
           src: './node_modules/@mlightcad/cad-simple-viewer/dist/*-worker.js',
           dest: 'assets'
+        },
+        {
+          src: './node_modules/@thatopen/fragments/dist/worker.mjs',
+          dest: 'assets'
         }
       ]
     })
@@ -70,10 +74,20 @@ export default defineConfig(({ command, mode }) => {
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/manager/, ''),
         },
+        '/ifc-api': {
+          target: 'http://127.0.0.1:8008',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/ifc-api/, ''),
+        },
       },
     },
     optimizeDeps: {
-      force: command === 'serve' // Force re-optimization in dev mode to fix stale cache issues
+      force: command === 'serve', // Force re-optimization in dev mode to fix stale cache issues
+      include: [
+        'three',
+        '@thatopen/components',
+        '@thatopen/fragments',
+      ]
     },
     build: {
       outDir: 'dist',

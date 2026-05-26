@@ -27,6 +27,7 @@
             :file="store.selectedFile"
             @back="handleBack"
             @update:input-text="store.inputText = $event"
+            @open-bim="handleOpenBim"
           />
         </div>
       </transition>
@@ -51,6 +52,7 @@
             :file="store.selectedFile"
             @back="handleBack"
             @update:input-text="store.inputText = $event"
+            @open-bim="handleOpenBim"
           />
         </div>
       </template>
@@ -58,24 +60,33 @@
 
     <!-- Login Modal -->
     <LoginModal v-model:visible="loginModalVisible" />
+
+    <!-- BIM 查看器弹窗 -->
+    <BimViewerModal
+      v-if="bimModalVisible"
+      :project-id="bimProjectId"
+      :ifc-url="bimIfcUrl"
+      @close="closeBimModal"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
 
+import { createProject } from './api/project'
+import BimViewerModal from './components/bim-viewer/BimViewerModal.vue'
 import Mainsidebar from './components/front-page/Mainsidebar.vue'
 import LoginModal from './components/front-page/Modals/LoginModal.vue'
-import { createProject } from './api/project'
+import { useConversations } from './composables/front-page/useConversations'
 import { initializeLocale } from './locale'
 import Drawingpage from './pages/Drawingpage.vue'
 import Frontpage from './pages/Frontpage.vue'
-import QaFrontpage from './pages/QaFrontpage.vue'
 import Officialpage from './pages/Officialpage.vue'
+import QaFrontpage from './pages/QaFrontpage.vue'
 import { store } from './store'
-import { useConversations } from './composables/front-page/useConversations'
 import { isLoggedIn } from './store'
 
 const route = useRoute()
@@ -84,6 +95,23 @@ const showTransition = ref(false)
 const sidebarCollapsed = ref(false)
 const loginModalVisible = ref(false)
 const mainsidebarRef = ref<InstanceType<typeof Mainsidebar> | null>(null)
+
+// ─── BIM 弹窗状态 ──────────────────────────────────────────────────────────────
+const bimModalVisible = ref(false)
+const bimProjectId = ref<number | null>(null)
+const bimIfcUrl = ref<string | null>(null)
+
+const openBimModal = (projectId: number | null, ifcUrl: string | null) => {
+  bimProjectId.value = projectId
+  bimIfcUrl.value = ifcUrl
+  bimModalVisible.value = true
+}
+
+const closeBimModal = () => {
+  bimModalVisible.value = false
+  bimProjectId.value = null
+  bimIfcUrl.value = null
+}
 
 // ─── 知识问答对话状态（跨 Mainsidebar / QaFrontpage 共享） ──────────────────────
 const qaConversations = useConversations()
@@ -160,7 +188,6 @@ const handleLogin = () => {
   loginModalVisible.value = true
 }
 
-
 const handleFileSubmit = async (file: File | null, text: string, ossUrl: string) => {
   if (!file) return
   store.inputText = text
@@ -187,7 +214,12 @@ const handleBack = () => {
   store.selectedFile = null
   store.projectId = null
   store.projectName = ''
+  store.ifcUrl = null
   handleRefreshProjectList()
+}
+
+const handleOpenBim = ({ projectId, ifcUrl }: { projectId: number | null; ifcUrl: string | null }) => {
+  openBimModal(projectId, ifcUrl)
 }
 
 const handleRefreshProjectList = () => {
