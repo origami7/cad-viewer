@@ -329,23 +329,6 @@ const canvasList = ref<CanvasDto[]>([])
 // DWG → DXF 转换后的文件 URL（由 getCanvas 接口返回）
 const dwg2dxfUrl = ref<string>('')
 
-// ─── 历史记录模式：远程加载 CAD ──────────────────────────────────────────────
-// 与新建项目不同，历史模式下 store.dwg2dxfUrl 已包含完整 CAD URL
-// 需要将远程文件 fetch 为 Blob 再转成 File 对象，以满足 MlCadViewer 的 local-file 类型要求
-async function loadRemoteFile(url: string) {
-  try {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const blob = await response.blob()
-    const name = url.split('/').pop() ?? 'history.dxf'
-    return new File([blob], name, { type: blob.type || 'application/dxf' })
-  }
-  catch (err) {
-    console.warn('[History] Failed to load remote CAD file:', err)
-    return null
-  }
-}
-
 // ─── 轮询状态 ─────────────────────────────────────────────────────────────
 
 const POLL_INTERVAL = 15000
@@ -641,39 +624,22 @@ function seedProgress() {
   }, 1000)
 }
 
-// 进入页面时从 store 同步 inputText
-const initializeFromStore = async () => {
+// 进入页面时从 store 同步状态：新建流程推送消息，历史记录直接轮询
+const initializeFromStore = () => {
   if (store.projectId === null) return
 
-  // ── 历史记录模式：加载远程 CAD ──────────────────────────────────────────────
-  if (store.historyMode && store.projectId !== null) {
-    if (store.dwg2dxfUrl) {
-      const remoteFile = await loadRemoteFile(store.dwg2dxfUrl)
-      if (remoteFile) store.selectedFile = remoteFile
-    }
-    seedProgress()
-    startPolling(store.projectId)
-    // 如果 mainBill / otherBill 为空，尝试直接拉取构件清单
-    if (billTree.value.length === 0) {
-      await loadBillTree()
-    }
-    return
-  }
-
-  // ── 新建项目模式：用户提交表单后进入 ─────────────────────────────────────────
-  if (store.inputText && store.projectId !== null) {
-    // 推入用户消息
+  if (store.inputText) {
     messages.value.push({ role: 'user', text: store.inputText })
-    // 推入 AI 进度占位消息
     messages.value.push({
       role: 'ai',
       text: '正在进行工程量计算，请稍候...',
       isProgress: true,
     })
-    seedProgress()
-    startPolling(store.projectId)
     store.inputText = ''
   }
+
+  seedProgress()
+  startPolling(store.projectId)
 }
 initializeFromStore()
 

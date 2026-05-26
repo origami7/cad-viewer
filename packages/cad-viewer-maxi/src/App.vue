@@ -200,8 +200,6 @@ const handleFileSubmit = async (file: File | null, text: string, ossUrl: string)
       store.projectId = Number(projectIdStr)
       store.projectName = file.name.replace(/\.[^.]+$/, '')
       store.selectedFile = file
-      store.historyMode = false
-      store.dwg2dxfUrl = ''
     }
     catch (err) {
       store.uploadError = err instanceof Error ? err.message : '创建项目失败'
@@ -211,8 +209,6 @@ const handleFileSubmit = async (file: File | null, text: string, ossUrl: string)
   else {
     store.selectedFile = file
     store.projectName = file.name.replace(/\.[^.]+$/, '')
-    store.historyMode = false
-    store.dwg2dxfUrl = ''
   }
 }
 
@@ -221,8 +217,6 @@ const handleBack = () => {
   store.projectId = null
   store.projectName = ''
   store.ifcUrl = null
-  store.historyMode = false
-  store.dwg2dxfUrl = ''
   handleRefreshProjectList()
 }
 
@@ -239,18 +233,34 @@ const handleRefreshProjectList = () => {
 
 const handleNewProject = () => {
   store.selectedFile = null
-  store.historyMode = false
-  store.dwg2dxfUrl = ''
+}
+
+async function loadRemoteFile(url: string): Promise<File | null> {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const blob = await response.blob()
+    const name = url.split('/').pop() ?? 'history.dxf'
+    return new File([blob], name, { type: blob.type || 'application/octet-stream' })
+  }
+  catch {
+    return null
+  }
 }
 
 const handleProjectSelect = async (record: import('./api/project').ProjectRecord) => {
   store.projectId = record.id
   store.projectName = record.projectName
   store.ifcUrl = record.ifcUrl || null
-  store.historyMode = true
-  store.dwg2dxfUrl = record.dwg2dxfUrl || ''
-  store.selectedFile = null
   store.inputText = ''
+
+  // 先把 CAD 文件 fetch 好，再设 selectedFile，切页自然发生
+  if (record.dwg2dxfUrl) {
+    store.selectedFile = await loadRemoteFile(record.dwg2dxfUrl)
+  }
+  else {
+    store.selectedFile = null
+  }
 }
 </script>
 
