@@ -195,6 +195,30 @@ async function handleNewChat() {
   max-width: 100%;
 }
 
+/* 滚动条美化 */
+.conversation-wrapper ::-webkit-scrollbar {
+  width: 6px;
+}
+
+.conversation-wrapper ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.conversation-wrapper ::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+.conversation-wrapper ::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Firefox */
+.conversation-wrapper {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
 /* Action buttons */
 .qa-action-btn {
   display: inline-flex;
