@@ -12,3 +12,6 @@ export * from './useBBoxAnnotations'
 
 // Line 直线标注管理
 export * from './useLineAnnotations'
+
+// 后端驱动的动态表格
+export * from './useDynamicTable'
