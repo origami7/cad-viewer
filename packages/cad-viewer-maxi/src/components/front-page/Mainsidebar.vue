@@ -59,7 +59,10 @@
             <div
               v-for="(item, index) in historyItems"
               :key="item.id"
-              :class="['history-item', { active: activeHistoryTab === 'qa' && activeConvId === item.id }]"
+              :class="['history-item', {
+                active: (activeHistoryTab === 'qa' && activeConvId === item.id) ||
+                         (activeHistoryTab === 'project' && activeProjectId === item.id)
+              }]"
               @click="handleHistoryItemClick(item.id)"
             >
               <span class="history-title">{{ item.title }}</span>
@@ -181,6 +184,7 @@ const emit = defineEmits<{
   'login': []
   'logout': []
   'qa-conversation-select': [id: string]
+  'project-select': [record: ProjectRecord]
 }>()
 
 const toggleCollapse = () => {
@@ -303,12 +307,20 @@ const historyItems = computed(() => {
 })
 
 const activeConvId = computed(() => props.qaConversations?.activeConversationId?.value ?? null)
+const activeProjectId = ref<number | null>(null)
 
 // QA 历史项点击：加载对话
 function handleHistoryItemClick(id: string | number) {
   if (activeHistoryTab.value === 'qa') {
     props.qaConversations?.loadMessages(Number(id))
     emit('qa-conversation-select', String(id))
+  }
+  else if (activeHistoryTab.value === 'project') {
+    const record = projectRecords.value.find((r) => String(r.id) === String(id))
+    if (record) {
+      activeProjectId.value = record.id
+      emit('project-select', record)
+    }
   }
 }
 

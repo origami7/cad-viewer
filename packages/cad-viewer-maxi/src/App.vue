@@ -17,6 +17,7 @@
             @login="handleLogin"
             @qa-conversation-select="handleConversationSelect"
             @refresh-list="handleRefreshProjectList"
+            @project-select="handleProjectSelect"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
@@ -44,6 +45,7 @@
             @login="handleLogin"
             @qa-conversation-select="handleConversationSelect"
             @refresh-list="handleRefreshProjectList"
+            @project-select="handleProjectSelect"
           />
           <component :is="currentPageComponent" v-bind="currentPageProps" />
         </div>
@@ -198,6 +200,8 @@ const handleFileSubmit = async (file: File | null, text: string, ossUrl: string)
       store.projectId = Number(projectIdStr)
       store.projectName = file.name.replace(/\.[^.]+$/, '')
       store.selectedFile = file
+      store.historyMode = false
+      store.dwg2dxfUrl = ''
     }
     catch (err) {
       store.uploadError = err instanceof Error ? err.message : '创建项目失败'
@@ -207,6 +211,8 @@ const handleFileSubmit = async (file: File | null, text: string, ossUrl: string)
   else {
     store.selectedFile = file
     store.projectName = file.name.replace(/\.[^.]+$/, '')
+    store.historyMode = false
+    store.dwg2dxfUrl = ''
   }
 }
 
@@ -215,6 +221,8 @@ const handleBack = () => {
   store.projectId = null
   store.projectName = ''
   store.ifcUrl = null
+  store.historyMode = false
+  store.dwg2dxfUrl = ''
   handleRefreshProjectList()
 }
 
@@ -231,6 +239,18 @@ const handleRefreshProjectList = () => {
 
 const handleNewProject = () => {
   store.selectedFile = null
+  store.historyMode = false
+  store.dwg2dxfUrl = ''
+}
+
+const handleProjectSelect = async (record: import('./api/project').ProjectRecord) => {
+  store.projectId = record.id
+  store.projectName = record.projectName
+  store.ifcUrl = record.ifcUrl || null
+  store.historyMode = true
+  store.dwg2dxfUrl = record.dwg2dxfUrl || ''
+  store.selectedFile = null
+  store.inputText = ''
 }
 </script>
 

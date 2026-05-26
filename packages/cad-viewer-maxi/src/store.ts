@@ -9,6 +9,10 @@ export const store = reactive<{
   projectId: number | null
   projectName: string
   ifcUrl: string | null
+  /** 历史记录跳转模式：跳过新建流程，直接加载已有数据 */
+  historyMode: boolean
+  /** 历史项目的 CAD 文件 URL（DXF/DWG） */
+  dwg2dxfUrl: string
 }>({
   selectedFile: null,
   inputText: '',
@@ -17,6 +21,8 @@ export const store = reactive<{
   projectId: null,
   projectName: '',
   ifcUrl: null,
+  historyMode: false,
+  dwg2dxfUrl: '',
 })
 
 export const isLoggedIn = ref(false)
@@ -57,6 +63,8 @@ export function logout() {
   store.projectId = null
   store.projectName = ''
   store.ifcUrl = null
+  store.historyMode = false
+  store.dwg2dxfUrl = ''
   persistToken('')
 }
 
