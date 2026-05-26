@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import BimViewerPage from './BimViewerPage.vue'
+import BimViewer from './BimViewer.vue'
 
 const props = defineProps<{
-  projectId?: number | null
   ifcUrl?: string | null
 }>()
 
@@ -20,8 +19,7 @@ const emit = defineEmits<{
     class="bim-viewer-dialog"
     @close="emit('close')"
   >
-    <BimViewerPage
-      :project-id="props.projectId"
+    <BimViewer
       :ifc-url="props.ifcUrl"
       @back="emit('close')"
     />

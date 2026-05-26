@@ -43,7 +43,7 @@ export default defineConfig(({ command, mode }) => {
           dest: 'assets'
         },
         {
-          src: './node_modules/@thatopen/fragments/dist/worker.mjs',
+          src: './node_modules/@thatopen/fragments/dist/Worker/worker.mjs',
           dest: 'assets'
         }
       ]
