@@ -30,15 +30,8 @@
             </div>
           </template>
 
-          <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
-          <template v-else-if="msg.role === 'ai' && !msg.isProgress">
-            <div class="message-bubble ai-bubble">
-              {{ msg.text }}
-            </div>
-          </template>
-
           <!-- ── AI 进度消息 ───────────────────────────────────────────── -->
-          <template v-else-if="msg.role === 'ai' && msg.isProgress">
+          <template v-else-if="msg.role === 'ai' && msg.isProgress && !msg.qtoCard && !msg.bimCard">
             <!-- 引导文案 -->
             <div class="message-bubble ai-bubble">
               {{ msg.text || '正在进行工程量计算，请稍候...' }}
@@ -290,6 +283,13 @@
               <div class="bim-card__arrow">
                 <el-icon><ArrowRight /></el-icon>
               </div>
+            </div>
+          </template>
+
+          <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard">
+            <div class="message-bubble ai-bubble">
+              {{ msg.text }}
             </div>
           </template>
 
