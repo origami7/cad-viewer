@@ -8,7 +8,6 @@
       :input-text="inputText"
       :input-file="inputFile"
       :generating-bill="generatingBill"
-      :excel-url="latestExcelUrl"
       @back="handleBack"
       @send="handleSend"
       @upload="handleUploadClick"
@@ -142,7 +141,6 @@ let qtoPollTimer: ReturnType<typeof setTimeout> | null = null
 const excelViewerVisible = ref(false)
 const excelViewerUrl = ref('')
 const excelViewerTitle = ref('')
-const latestExcelUrl = ref('')
 
 function openExcelViewer(url: string, title?: string) {
   excelViewerUrl.value = url
@@ -935,7 +933,6 @@ async function pollQtoUntilDone(projectId: number) {
     if (detail.qtoStatus === 1) {
       // 成功
       if (detail.mainBillExcelUrl) {
-        latestExcelUrl.value = detail.mainBillExcelUrl
         messages.value.push({
           role: 'ai',
           text: '',
