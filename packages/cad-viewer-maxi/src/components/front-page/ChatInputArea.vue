@@ -29,7 +29,7 @@
         :placeholder="placeholder"
         resize="none"
         class="chat-input"
-        @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
+        @input="$emit('update:modelValue', $event)"
       />
 
       <!-- Default upload button (算量 mode) -->
