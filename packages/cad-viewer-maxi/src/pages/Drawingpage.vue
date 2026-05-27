@@ -342,8 +342,15 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null
 let retryCount = 0
 let aborted = false
 let initLogTimer: ReturnType<typeof setTimeout> | null = null
-let componentIdentifyFinalCalled = false
 let canvasReadyCalled = false
+
+// ─── 独立 getComponent 轮询状态 ─────────────────────────────────────────────────
+/** getComponent 轮询定时器 */
+let componentPollTimer: ReturnType<typeof setTimeout> | null = null
+/** getComponent 轮询是否已启动（circuit_detection_node 进入 running 后设为 true） */
+let componentPollStarted = false
+/** getComponent 轮询是否已完成（返回 status=1 或全部流程结束） */
+let componentPollDone = false
 
 /** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
@@ -387,7 +394,8 @@ function startPolling(projectId: number) {
   abortPolling()
   aborted = false
   retryCount = 0
-  componentIdentifyFinalCalled = false
+  componentPollStarted = false
+  componentPollDone = false
   canvasReadyCalled = false
   _poll(projectId)
 }
@@ -398,6 +406,8 @@ function abortPolling() {
     clearTimeout(pollTimer)
     pollTimer = null
   }
+  abortComponentPoll()
+  componentPollDone = true
 }
 
 /**
@@ -558,21 +568,22 @@ async function _poll(projectId: number) {
     })
     const hasFailed = detail.details.some((d) => d.status === '3')
 
-    // ─── 构件清单轮询 ───────────────────────────────────────────────────
+    // ─── 独立 getComponent 轮询 ──────────────────────────────────────────────
     const componentStep = detail.details.find((d) => d.node === 'circuit_detection_node')
-    const componentRunning = componentStep?.status === '2'
     const componentCompleted = componentStep?.status === '1'
 
-    if (componentRunning || (componentCompleted && !componentIdentifyFinalCalled)) {
-      const raw = await getComponent(projectId)
-      componentData.value = raw
-      billTree.value = buildBillTreeFromComponent(raw)
-      if (componentCompleted && !componentIdentifyFinalCalled) {
-        componentIdentifyFinalCalled = true
-        console.log('[DEBUG] getComponent final result:', componentData.value)
-      }
+    // circuit_detection_node 变为 completed → 启动独立轮询，每 10s 调用一次 getComponent，直到返回 status=1
+    if (componentCompleted && !componentPollStarted && !componentPollDone) {
+      componentPollStarted = true
+      pollComponentUntilDone(projectId)
     }
-    // ─── 构件清单轮询结束 ───────────────────────────────────────────────
+
+    // 全部流程结束 → 强制停止 getComponent 轮询
+    if (allMainDone && !componentPollDone) {
+      componentPollDone = true
+      abortComponentPoll()
+    }
+    // ─── 独立 getComponent 轮询结束 ─────────────────────────────────────────
 
     if (allMainDone) {
       ElMessage.success('算量流程已完成')
@@ -604,6 +615,52 @@ async function _poll(projectId: number) {
 function _scheduleNext(projectId: number) {
   if (aborted) return
   pollTimer = setTimeout(() => _poll(projectId), POLL_INTERVAL)
+}
+
+// ─── 独立 getComponent 轮询 ──────────────────────────────────────────────────────
+
+/** 停止 getComponent 轮询 */
+function abortComponentPoll() {
+  if (componentPollTimer !== null) {
+    clearTimeout(componentPollTimer)
+    componentPollTimer = null
+  }
+}
+
+/**
+ * 独立轮询 getComponent 接口：
+ * - circuit_detection_node 进入 running 后由 _poll 触发
+ * - 每 10s 调用一次 getComponent，实时更新清单树
+ * - getComponent.status === 1 或全局流程结束（allMainDone）时停止
+ */
+async function pollComponentUntilDone(projectId: number) {
+  if (componentPollDone || aborted) return
+
+  try {
+    const raw = await getComponent(projectId)
+    componentData.value = raw
+    billTree.value = buildBillTreeFromComponent(raw)
+
+    // getComponent.status === 1（执行完成）或全局流程已全部结束 → 停止轮询
+    if (raw.status === 1) {
+      componentPollDone = true
+      abortComponentPoll()
+      console.log('[DEBUG] getComponent 完成（status=1），停止轮询:', componentData.value)
+      return
+    }
+
+    // 仍在进行中（status === 0），继续轮询
+    if (!aborted) {
+      componentPollTimer = setTimeout(() => pollComponentUntilDone(projectId), 10000)
+    }
+  }
+  catch (err) {
+    console.warn('[DEBUG] getComponent 轮询失败:', err)
+    // 网络异常也继续轮询，不中断
+    if (!aborted) {
+      componentPollTimer = setTimeout(() => pollComponentUntilDone(projectId), 10000)
+    }
+  }
 }
 
 /** 初始化 / 重置 steps & logs */
