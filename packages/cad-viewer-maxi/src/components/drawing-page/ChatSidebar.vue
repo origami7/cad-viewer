@@ -286,6 +286,30 @@
             </div>
           </template>
 
+          <!-- ── AI text2sql 表格结果卡片 ─────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && msg.tableCard">
+            <div class="table-card" @click="emit('open-table', msg.tableCard!)">
+              <div class="table-card__icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="3" y1="9" x2="21" y2="9" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="3" y1="15" x2="21" y2="15" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="9" y1="3" x2="9" y2="21" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="15" y1="3" x2="15" y2="21" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="table-card__body">
+                <div class="table-card__title">{{ msg.tableCard.reportName }}</div>
+                <div class="table-card__subtitle">
+                  共 {{ msg.tableCard.total }} 条记录
+                </div>
+              </div>
+              <div class="table-card__arrow">
+                <el-icon><ArrowRight /></el-icon>
+              </div>
+            </div>
+          </template>
+
           <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
           <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard">
             <div class="message-bubble ai-bubble">
@@ -319,7 +343,7 @@
             :model-value="inputText"
             type="textarea"
             :rows="3"
-            placeholder="请输入你的工程算量需求..."
+            :placeholder="placeholder ?? '请输入你的工程算量需求...'"
             resize="none"
             class="chat-input"
             @update:model-value="emit('update:inputText', $event)"
@@ -372,6 +396,8 @@ export interface ChatMessage {
   qtoCard?: QtoCardData
   /** BIM 模型结果卡片（role='ai' 时使用） */
   bimCard?: BimCardData
+  /** text2sql 查询结果卡片（role='ai' 时使用） */
+  tableCard?: TableCardData
 }
 
 /** 工程量清单卡片数据 */
@@ -392,6 +418,20 @@ export interface BimCardData {
   bimUrl: string
   /** 副标题 / 描述文本 */
   subtitle?: string
+}
+
+/** text2sql 查询结果卡片数据 */
+export interface TableCardData {
+  /** 报表名称 */
+  reportName: string
+  /** 列名列表 */
+  columns: string[]
+  /** 总记录数 */
+  total: number
+  /** 行数据列表 */
+  rows: Record<string, unknown>[]
+  /** 结果类型：1-报表，2-查询结果 */
+  type: 1 | 2
 }
 
 // ─── Calculation Step types ───────────────────────────────────────────────────
@@ -431,6 +471,8 @@ const props = defineProps<{
   generatingBim: boolean
   /** 当前项目的 IFC 模型地址（生成BIM后由后端返回） */
   bimUrl?: string | null
+  /** 输入框 placeholder 文案 */
+  placeholder?: string
 }>()
 
 const emit = defineEmits<{
@@ -446,6 +488,8 @@ const emit = defineEmits<{
   'open-excel': [url: string, title?: string]
   /** 打开 BIM 查看器弹窗 */
   'open-bim': [payload: { projectId: number | null; ifcUrl: string | null }]
+  /** 打开 text2sql 表格结果弹窗 */
+  'open-table': [card: TableCardData]
 }>()
 
 // ─── Fixed 5-step plan ───────────────────────────────────────────────────────
@@ -1274,5 +1318,61 @@ const handleOpenBim = () => {
   background: #ffffff;
   border-color: #d9e4ff;
   color: #333;
+}
+
+/* ── text2sql 表格卡片 ─────────────────────────────────────────────────── */
+.table-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.table-card:hover {
+  border-color: #52c41a;
+  background: #f6ffed;
+}
+
+.table-card__icon {
+  color: #52c41a;
+  flex-shrink: 0;
+  display: flex;
+}
+
+.table-card__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.table-card__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table-card__subtitle {
+  font-size: 12px;
+  color: #666;
+  margin-top: 2px;
+}
+
+.table-card__arrow {
+  display: flex;
+  align-items: center;
+  color: #999;
+  flex-shrink: 0;
+  transition: color 0.2s, transform 0.2s;
+}
+
+.table-card:hover .table-card__arrow {
+  color: #52c41a;
+  transform: translateX(3px);
 }
 </style>

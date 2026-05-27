@@ -10,6 +10,7 @@
       :generating-bill="generatingBill"
       :generating-bim="generatingBim"
       :bim-url="currentBimUrl"
+      :placeholder="hasCompletedTask ? '输入查询内容，我会根据项目数据回答...' : '请输入你的工程算量需求...'"
       @back="handleBack"
       @send="handleSend"
       @upload="handleUploadClick"
@@ -19,6 +20,7 @@
       @export-bim="handleExportBim"
       @open-excel="openExcelViewer"
       @open-bim="handleOpenBim"
+      @open-table="openTableViewer"
     />
 
     <!-- 中间：工程量清单侧边栏 -->
@@ -84,6 +86,13 @@
       :title="excelViewerTitle"
       @close="closeExcelViewer"
     />
+
+    <!-- text2sql 表格结果弹窗 -->
+    <TableViewerModal
+      v-if="tableViewerVisible && tableViewerData"
+      :data="tableViewerData!"
+      @close="closeTableViewer"
+    />
   </div>
 </template>
 
@@ -102,11 +111,13 @@ import ChecklistSidebar, {
   type BillNode,
 } from '../components/drawing-page/ChecklistSidebar.vue'
 import ExcelViewerModal from '../components/drawing-page/ExcelViewerModal.vue'
+import TableViewerModal from '../components/drawing-page/TableViewerModal.vue'
 import type {
   CalculationStep,
   ChatMessage,
   StepStatus,
   SubTaskLog,
+  TableCardData,
 } from '../components/drawing-page/ChatSidebar.vue'
 import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../api/project'
 import {
@@ -117,7 +128,14 @@ import {
   createLocationMarker,
   clearAllLocationMarkers,
 } from '../composables/drawing-page'
-import { getCanvas, getComponent, getProjectDetails, qtoCreate, qtoQuery } from '../api/project'
+import {
+  getCanvas,
+  getComponent,
+  getProjectDetails,
+  qtoCreate,
+  qtoQuery,
+  getResultApi,
+} from '../api/project'
 import { initializeLocale } from '../locale'
 import { store } from '../store'
 
@@ -156,6 +174,20 @@ const excelViewerVisible = ref(false)
 const excelViewerUrl = ref('')
 const excelViewerTitle = ref('')
 
+// ─── 表格查看弹窗状态 ─────────────────────────────────────────────────
+const tableViewerVisible = ref(false)
+const tableViewerData = ref<{
+  reportName: string
+  columns: string[]
+  rows: Record<string, unknown>[]
+  total: number
+  type: 1 | 2
+} | null>(null)
+
+// ─── 计量任务完成标志 ─────────────────────────────────────────────────
+/** 首次计量任务是否已完成，完成后后续发送走 text2sql 对话流程 */
+const hasCompletedTask = ref(false)
+
 function openExcelViewer(url: string, title?: string) {
   excelViewerUrl.value = url
   excelViewerTitle.value = title ?? '工程量清单'
@@ -166,6 +198,22 @@ function closeExcelViewer() {
   excelViewerVisible.value = false
   excelViewerUrl.value = ''
   excelViewerTitle.value = ''
+}
+
+function openTableViewer(card: TableCardData) {
+  tableViewerData.value = {
+    reportName: card.reportName,
+    columns: card.columns,
+    total: card.total,
+    rows: card.rows,
+    type: card.type,
+  }
+  tableViewerVisible.value = true
+}
+
+function closeTableViewer() {
+  tableViewerVisible.value = false
+  tableViewerData.value = null
 }
 
 // ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
@@ -918,7 +966,11 @@ const handleRemoveFile = () => {
 
 function handleSend() {
   if (!inputText.value.trim()) {
-    ElMessage.warning('请输入算量需求')
+    if (hasCompletedTask.value) {
+      ElMessage.warning('请输入查询内容')
+    } else {
+      ElMessage.warning('请输入算量需求')
+    }
     return
   }
 
@@ -929,18 +981,22 @@ function handleSend() {
     text: inputText.value,
   })
 
-  // 推入 AI 进度占位消息（isProgress 触发 ChatSidebar 渲染进度表和日志流）
-  messages.value.push({
-    role: 'ai',
-    text: '正在进行工程量计算，请稍候...',
-    isProgress: true,
-  })
+  if (!hasCompletedTask.value) {
+    // ── 首次发送 → 计量任务流程（保持原有逻辑）────────────────────────
+    messages.value.push({
+      role: 'ai',
+      text: '正在进行工程量计算，请稍候...',
+      isProgress: true,
+    })
 
-  seedProgress()
+    seedProgress()
 
-  // projectId 来自 createProject，由 App.vue 存入 store
-  if (store.projectId !== null) {
-    startPolling(store.projectId)
+    if (store.projectId !== null) {
+      startPolling(store.projectId)
+    }
+  } else {
+    // ── 后续发送 → text2sql 对话流程 ─────────────────────────────────
+    handleChatSend(inputText.value)
   }
 
   // Clear input
@@ -954,6 +1010,45 @@ function handleSend() {
 
 const handleBack = () => {
   emit('back')
+}
+
+/**
+ * text2sql 对话发送流程：调用 getResultApi，追加 tableCard 消息。
+ */
+async function handleChatSend(query: string) {
+  if (store.projectId === null) {
+    ElMessage.error('项目 ID 不存在，无法发起查询')
+    return
+  }
+
+  try {
+    const result = await getResultApi({ projectId: store.projectId, query })
+    const record = result.data?.records?.[0]
+    const tableType = result.data?.type
+
+    if (!record) {
+      messages.value.push({ role: 'ai', text: '未查询到相关数据，请尝试其他表述。' })
+      return
+    }
+
+    messages.value.push({
+      role: 'ai',
+      text: '',
+      tableCard: {
+        reportName: record.reportName,
+        columns: record.columns,
+        total: record.total,
+        rows: record.rows,
+        type: tableType as 1 | 2,
+      },
+    })
+  }
+  catch (err) {
+    messages.value.push({
+      role: 'ai',
+      text: `查询失败：${(err as Error).message}`,
+    })
+  }
 }
 
 const handleOpenBim = () => {
@@ -1052,6 +1147,7 @@ async function pollBimUntilDone(projectId: number) {
           },
         })
         ElMessage.success('BIM 模型生成成功')
+        hasCompletedTask.value = true
       }
       else {
         ElMessage.warning('BIM 模型已生成，但未返回链接')
@@ -1101,6 +1197,7 @@ async function pollQtoUntilDone(projectId: number) {
       else {
         ElMessage.warning('工程量清单已生成，但未返回下载链接')
       }
+      hasCompletedTask.value = true
       return
     }
 

@@ -527,3 +527,51 @@ export async function getCanvas(projectId: number): Promise<ProjectCanvasRespons
 
   return result.data
 }
+
+// ─── Text2SQL / getResult ────────────────────────────────────────────────────
+
+export interface GetResultRequest {
+  projectId: number
+  query: string
+}
+
+export interface GetResultRecord {
+  reportName: string
+  columns: string[]
+  total: number
+  rows: Record<string, unknown>[]
+}
+
+export interface GetResultResponse {
+  code: number
+  msg: string
+  data: {
+    records: GetResultRecord[]
+    type: 0 | 1 | 2
+  } | null
+}
+
+/**
+ * Call /text/getResult (text2sql) to query project data.
+ */
+export async function getResultApi(req: GetResultRequest): Promise<GetResultResponse> {
+  const response = await fetch(`${BASE_URL}/text/getResult`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(req),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: GetResultResponse = await response.json()
+  if (result.code !== 0) {
+    throw new Error(result.msg || '查询失败')
+  }
+
+  return result
+}
