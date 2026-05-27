@@ -1117,13 +1117,9 @@ const handleOpenBim = () => {
 /* ── 底部快捷操作胶囊按钮 ─────────────────────────────────────────────────── */
 .quick-actions-capsules {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.quick-actions-capsules::-webkit-scrollbar {
-  display: none;
 }
 
 .capsule-btn {
