@@ -14,20 +14,20 @@
           <div class="modal-body">
             <div class="scroll-area">
               <div class="instructions-intro">
-                请仔细阅读下列文字，请务必保证上传的图纸满足带*要求，尽量满足其他要求。
+                请仔细阅读下列文字，带<span class="required-star">*</span>标注为必须满足的要求，其他为建议要求。
               </div>
               <div class="instructions-list">
                 <div class="instruction-item">
                   <div class="instruction-number">1</div>
                   <div class="instruction-content">
-                    <div class="instruction-title">格式要求</div>
+                    <div class="instruction-title">格式要求 <span class="required-star">*</span></div>
                     <div class="instruction-desc">目前仅支持DWG格式的图纸，使用天正等插件绘图务必转成t3格式</div>
                   </div>
                 </div>
                 <div class="instruction-item">
                   <div class="instruction-number">2</div>
                   <div class="instruction-content">
-                    <div class="instruction-title">图纸分布要求</div>
+                    <div class="instruction-title">图纸分布要求 <span class="required-star">*</span></div>
                     <div class="instruction-desc">v2.0版本要求图例表单独存在一个图框内</div>
                     <div class="instruction-image">
                       <img src="/legend-example.png" alt="图例表示例" />
@@ -38,21 +38,21 @@
                 <div class="instruction-item">
                   <div class="instruction-number">3</div>
                   <div class="instruction-content">
-                    <div class="instruction-title">外部参照要求</div>
+                    <div class="instruction-title">外部参照要求 <span class="required-star">*</span></div>
                     <div class="instruction-desc">保证外部参照的绑定，否则无法读取外部参照图纸的信息</div>
                   </div>
                 </div>
                 <div class="instruction-item">
                   <div class="instruction-number">4</div>
                   <div class="instruction-content">
-                    <div class="instruction-title">图纸位置要求</div>
+                    <div class="instruction-title">图纸位置要求 <span class="required-star">*</span></div>
                     <div class="instruction-desc">保证有效图纸、图框等有效信息在模型空间，v2.0无法读取布局空间中的图纸</div>
                   </div>
                 </div>
                 <div class="instruction-item">
                   <div class="instruction-number">5</div>
                   <div class="instruction-content">
-                    <div class="instruction-title">图纸内容要求</div>
+                    <div class="instruction-title">图纸内容要求 <span class="required-star">*</span></div>
                     <div class="instruction-desc">v2.0仅支持单独楼栋的工程量计算，上传多栋楼的图纸会导致运行缓慢、程序崩溃等问题</div>
                   </div>
                 </div>
@@ -369,6 +369,11 @@ const formatFileSize = (bytes: number): string => {
   font-weight: 600;
   color: #0f172a;
   margin-bottom: 0.125rem;
+}
+
+.required-star {
+  color: #ef4444;
+  font-weight: 700;
 }
 
 .instruction-title.warning {
