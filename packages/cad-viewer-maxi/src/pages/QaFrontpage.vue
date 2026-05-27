@@ -202,7 +202,7 @@ async function handleNewChat() {
 /* 渐变遮罩：消息滚动到输入框背后时，从上往下渐变淡出到页面底色 */
 .conversation-input-wrap {
   pointer-events: none;
-  background: linear-gradient(to bottom, transparent, #f6f8fa 80px);
+  background: linear-gradient(to bottom, transparent, #f6f8fa 110px);
 }
 
 /* 输入框本体：恢复交互 */

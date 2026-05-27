@@ -95,7 +95,7 @@ function handleScroll() {
   flex: 1;
   overflow-y: auto;
   scroll-behavior: smooth;
-  padding-bottom: 180px;
+  padding-bottom: 240px;
   scrollbar-width: thin;
   scrollbar-color: #d1d5db transparent;
 }
