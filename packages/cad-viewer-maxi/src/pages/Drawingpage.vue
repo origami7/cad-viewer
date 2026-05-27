@@ -24,8 +24,10 @@
     <!-- 中间：工程量清单侧边栏 -->
     <ChecklistSidebar
       v-model:collapsed="sidebarCollapsed"
+      :project-id="store.projectId"
       :tree-data="billTree"
       @node-select="handleNodeSelect"
+      @detail-select="handleDetailSelect"
     />
 
     <!-- 右侧：CAD 画布 -->
@@ -106,7 +108,7 @@ import type {
   StepStatus,
   SubTaskLog,
 } from '../components/drawing-page/ChatSidebar.vue'
-import type { CanvasDto, ProjectCanvasResponse } from '../api/project'
+import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../api/project'
 import {
   createBBox,
   clearAllBBoxes,
@@ -237,10 +239,12 @@ function buildBillTreeFromComponent(data: import('../api/project').ProjectCompon
             isLeaf: true,
             count: item.count,
             properties: {
+              componentName: item.componentName,
               componentType: item.componentType,
               specification: item.specification ?? '',
               material: item.material ?? '',
               unit: item.unit ?? '',
+              floorName: floorName,
               count: item.count,
             },
           }
@@ -778,6 +782,7 @@ const testGetComponent90 = async () => {
   try {
     ElMessage.info(`正在请求 getComponent(${testId.value})...`)
     const result = await getComponent(testId.value)
+    store.projectId = testId.value
     console.log(`[DEBUG] getComponent(${testId.value}) result:`, JSON.stringify(result, null, 2))
     componentData.value = result
     billTree.value = buildBillTreeFromComponent(result)
@@ -1136,6 +1141,29 @@ onUnmounted(() => {
   abortPolling()
   abortQtoPoll()
 })
+
+function handleDetailSelect(detail: ComponentDetailDto) {
+  if (!detail.center) return
+  try {
+    const [x, y] = detail.center.split(',').map(Number)
+    if (isNaN(x) || isNaN(y)) return
+    const view = AcApDocManager.instance.curView
+    const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
+    if (typeof AcGeBox2d !== 'undefined' && view) {
+      const pad = 20
+      const box = new AcGeBox2d()
+      box.set(
+        { x: x - pad, y: y - pad },
+        { x: x + pad, y: y + pad },
+      )
+      view.zoomTo(box, 1.5)
+      console.log(`[ChecklistSidebar] 缩放至构件 ${detail.legend} 坐标 (${x}, ${y})`)
+    }
+  }
+  catch (e) {
+    console.warn('[ChecklistSidebar] CAD 视图定位失败:', e)
+  }
+}
 </script>
 
 <style scoped>

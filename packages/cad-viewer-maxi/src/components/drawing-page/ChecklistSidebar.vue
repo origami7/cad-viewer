@@ -122,11 +122,46 @@
           <div class="panel-header">
             <el-icon class="panel-icon"><Document /></el-icon>
             <span class="panel-title">构件属性</span>
+            <!-- 加载状态 -->
+            <span v-if="detailLoading" class="panel-loading">
+              <el-icon class="spin-icon"><Loading /></el-icon>
+            </span>
           </div>
 
           <div class="props-table-wrap">
-            <!-- 有选中节点时展示属性表 -->
-            <table v-if="activeNode" class="props-table">
+            <!-- API 错误提示 -->
+            <div v-if="detailError" class="props-error">
+              <span>{{ detailError }}</span>
+            </div>
+
+            <!-- 有分组数据时展示明细列表 -->
+            <template v-else-if="detailGroups.length > 0">
+              <div
+                v-for="(group, gi) in detailGroups"
+                :key="gi"
+                class="detail-group"
+              >
+                <div class="detail-group-header">
+                  <span class="group-title">{{ group.componentName }}</span>
+                  <span class="group-total">× {{ group.totalAmount }} {{ group.unit }}</span>
+                </div>
+                <table class="detail-table">
+                  <tbody>
+                    <tr v-for="item in group.details" :key="item.id" class="detail-row" @click="handleDetailClick(item)">
+                      <td class="detail-id">{{ item.legend }}</td>
+                      <td class="detail-info">
+                        <span class="detail-name">{{ item.componentName }}</span>
+                        <span v-if="item.model" class="detail-model">{{ item.model }}</span>
+                      </td>
+                      <td class="detail-amount">{{ item.amount }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+
+            <!-- 有选中节点但无分组数据时展示属性表 -->
+            <table v-else-if="activeNode" class="props-table">
               <tbody>
                 <tr
                   v-for="prop in activeProps"
@@ -165,7 +200,13 @@ import {
   Tickets,
   Document,
   ArrowRight,
+  Loading,
 } from '@element-plus/icons-vue'
+import { getComponentDetail } from '../../api/project'
+import type {
+  ComponentDetailDto,
+  ComponentDetailGroupResponse,
+} from '../../api/project'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -198,6 +239,7 @@ export interface PropertyItem {
 // ─── Props & Emits ────────────────────────────────────────────────────────────
 
 const props = defineProps<{
+  projectId: number | null
   collapsed?: boolean
   /** 工程量清单树形数据 */
   treeData: BillNode[]
@@ -208,6 +250,8 @@ const emit = defineEmits<{
   'update:collapsed': [value: boolean]
   /** 节点选中事件 — 将选中构件的图元 ID 或坐标传出，供父组件驱动 CAD 视图定位 */
   'node-select': [node: BillNode]
+  /** 构件明细条目选中事件 — 携带单条明细坐标，供 CAD 视图定位 */
+  'detail-select': [detail: ComponentDetailDto]
 }>()
 
 // ─── 折叠状态 ────────────────────────────────────────────────────────────────
@@ -360,15 +404,67 @@ function hasDescendantMatch(nodes: BillNode[], kw: string): boolean {
 const activeId = ref<string | null>(null)
 const activeNode = ref<BillNode | null>(null)
 
+const detailGroups = ref<ComponentDetailGroupResponse[]>([])
+const detailLoading = ref(false)
+const detailError = ref<string | null>(null)
+
+async function loadComponentDetail(node: BillNode) {
+  console.log('3. 当前 projectId:', props.projectId)
+
+  if (!props.projectId) {
+    console.warn('-> 拦截 B：projectId 为空，请求中止。')
+    return
+  }
+
+  const p = node.properties ?? {}
+  console.log('4. 节点携带的 properties:', p)
+
+  const floorName = p['floorName'] as string | undefined
+
+  if (!floorName) {
+    console.warn('-> 拦截 C：当前节点的 properties 中没有 floorName 字段，API 要求必填，请求中止。')
+    return
+  }
+
+  console.log('-> 校验全部通过，正式发起 /project/getComponentDetail 请求！')
+  detailLoading.value = true
+  detailError.value = null
+
+  try {
+    detailGroups.value = await getComponentDetail({
+      projectId: props.projectId,
+      floorName,
+      componentName: (p['componentName'] as string | null) ?? node.name ?? null,
+      componentType: (p['componentType'] as string | null) ?? null,
+      specification: (p['specification'] as string) || (p['spec'] as string) || null,
+      material: (p['material'] as string) || null,
+    })
+    console.log('-> 请求成功，返回数据:', detailGroups.value)
+  }
+  catch (err: unknown) {
+    console.error('-> 请求抛出异常:', err)
+    detailError.value = err instanceof Error ? err.message : '加载构件明细失败'
+    detailGroups.value = []
+  }
+  finally {
+    detailLoading.value = false
+  }
+}
+
 function selectNode(node: BillNode) {
-  // 非叶子节点点击时切换展开状态
+  console.log('--- 节点点击触发 ---')
+  console.log('1. 选中的节点名:', node.name)
+  console.log('2. 是否是叶子节点 (isLeaf):', node.isLeaf)
+
   if (!node.isLeaf) {
     toggleNode(node.id)
+    console.warn('-> 拦截 A：这是一个父节点，只做折叠/展开，不发起请求。')
     return
   }
 
   activeId.value = node.id
   activeNode.value = node
+  loadComponentDetail(node)
   emit('node-select', node)
 }
 
@@ -376,6 +472,18 @@ function selectNode(node: BillNode) {
 
 const activeProps = computed<PropertyItem[]>(() => {
   if (!activeNode.value) return []
+  // 从 API 返回的分组数据直接取第一条记录的字段展示
+  if (detailGroups.value.length > 0) {
+    const g = detailGroups.value[0]
+    return [
+      { key: '构件名称',  value: g.componentName,  highlight: true  },
+      { key: '构件类型',  value: g.componentType,  highlight: false },
+      { key: '规格',      value: g.specification, highlight: false },
+      { key: '材质',      value: g.material,      highlight: false },
+      { key: '单位',      value: g.unit,          highlight: false },
+      { key: '总数',      value: g.totalAmount,  highlight: true  },
+    ]
+  }
   const p = activeNode.value.properties ?? {}
   const entries = [
     { key: '名称',        value: activeNode.value.name,       highlight: true  },
@@ -389,6 +497,10 @@ const activeProps = computed<PropertyItem[]>(() => {
   ]
   return entries.filter((e) => e.value !== '—')
 })
+
+function handleDetailClick(detail: ComponentDetailDto) {
+  emit('detail-select', detail)
+}
 
 // ─── Splitter 拖拽 ───────────────────────────────────────────────────────────
 
@@ -798,6 +910,116 @@ function onSearchInput() {
 }
 .bill-table-wrap::-webkit-scrollbar-thumb:hover {
   background: #b0b0b0;
+}
+
+.panel-loading {
+  display: inline-flex;
+  align-items: center;
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+  color: #3761ff;
+  font-size: 14px;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.props-error {
+  padding: 12px 16px;
+  color: #f56c6c;
+  font-size: 12px;
+}
+
+/* 构件明细分组 */
+.detail-group {
+  border-bottom: 1px solid #f0f0f0;
+  padding: 8px 0;
+}
+
+.detail-group:last-child {
+  border-bottom: none;
+}
+
+.detail-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px 6px;
+  background: #f7f9ff;
+}
+
+.group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+}
+
+.group-total {
+  font-size: 12px;
+  color: #3761ff;
+  font-weight: 600;
+}
+
+.detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.detail-table tbody tr {
+  border-bottom: 1px solid #f7f7f7;
+}
+
+.detail-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.detail-table tbody tr.detail-row {
+  cursor: pointer;
+}
+
+.detail-table tbody tr.detail-row:hover {
+  background: #f0f5ff;
+}
+
+.detail-table td {
+  padding: 5px 12px;
+  vertical-align: middle;
+}
+
+.detail-id {
+  width: 56px;
+  color: #888;
+  font-size: 11px;
+  text-align: center;
+}
+
+.detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.detail-name {
+  color: #333;
+  font-size: 12px;
+}
+
+.detail-model {
+  color: #999;
+  font-size: 11px;
+}
+
+.detail-amount {
+  width: 40px;
+  text-align: right;
+  font-weight: 600;
+  color: #3761ff;
+  font-size: 12px;
 }
 
 /* ── 构件属性表格 ────────────────────────────────────────────────────────── */

@@ -221,6 +221,7 @@ function worksheetToUniSheet(ws: Worksheet, sheetIndex: number): IUniSheet {
   const merges = (ws.model as any)?.merges as Array<{ start: { row: number; col: number }; end: { row: number; col: number } }> | undefined
   if (merges) {
     for (const merge of merges) {
+      if (!merge.start || !merge.end) continue
       mergeData.push({
         r: merge.start.row - 1,
         c: merge.start.col - 1,

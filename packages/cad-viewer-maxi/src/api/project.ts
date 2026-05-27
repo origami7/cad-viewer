@@ -289,6 +289,85 @@ export async function getComponent(projectId: number): Promise<ProjectComponentR
   return result.data
 }
 
+// ─── Component Detail / 构件明细分组 ─────────────────────────────────────────
+
+export interface ComponentDetailDto {
+  id: string
+  canvasId: number
+  componentName: string
+  componentType: string
+  /** 分类：1=水系统, 2=其他 */
+  category: 1 | 2
+  specification: string
+  model: string
+  material: string
+  unit: string
+  amount: number
+  installationHeight: string
+  installationLocation: string
+  legend: string
+  componentCode: string
+  center: string
+  bbox: string
+  canvasName: string
+  buildingName: string
+  floorName: string
+}
+
+export interface ComponentDetailGroupResponse {
+  componentName: string
+  componentType: string
+  specification: string
+  material: string
+  unit: string
+  totalAmount: number
+  details: ComponentDetailDto[]
+}
+
+export interface ComponentDetailRequest {
+  projectId: number
+  /** 楼层名称，必选，精确匹配 */
+  floorName: string
+  componentName?: string | null
+  componentType?: string | null
+  specification?: string | null
+  material?: string | null
+}
+
+export interface GetComponentDetailResponse {
+  code: number
+  msg: string
+  data: ComponentDetailGroupResponse[] | null
+}
+
+/**
+ * 根据项目 ID 和楼层名称查询构件明细，按构件名称 + 类型 + 规格 + 材质分组。
+ * 接口: POST /project/getComponentDetail
+ */
+export async function getComponentDetail(
+  params: ComponentDetailRequest,
+): Promise<ComponentDetailGroupResponse[]> {
+  const response = await fetch(`${BASE_URL}/project/getComponentDetail`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(params),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: GetComponentDetailResponse = await response.json()
+  if (result.code !== 200) {
+    throw new Error(result.msg || '获取构件明细失败')
+  }
+
+  return result.data ?? []
+}
+
 // ─── Project QTO (工程量清单) ────────────────────────────────────────────────
 
 /** QTO 计量状态 */
