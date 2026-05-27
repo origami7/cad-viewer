@@ -290,6 +290,9 @@ function toggleCollapse() {
   emit('update:collapsed', isCollapsed.value)
 }
 
+/** 当前展开的节点 ID 集合 */
+const expandedIdsSet = reactive(new Set<string>())
+
 watch(
   () => props.treeData,
   (tree) => {
@@ -318,9 +321,6 @@ watch(searchKeyword, () => {
 })
 
 // ─── 展开/折叠 ────────────────────────────────────────────────────────────────
-
-/** 当前展开的节点 ID 集合 */
-const expandedIdsSet = reactive(new Set<string>())
 
 /** 所有节点是否均已展开 */
 const allExpanded = computed(() => {
