@@ -1150,26 +1150,34 @@ function handleDetailSelect(detail: ComponentDetailDto) {
     console.warn('-> center 字段为空，跳过缩放')
     return
   }
-  const parsed = parseCenter(detail.center)
-  if (!parsed) {
-    console.warn('-> parseCenter 解析失败，原始值:', detail.center)
+
+  const dual = parseDualCenter(detail.center)
+  if (dual) {
+    console.log(`-> 双坐标，缩放至两个端点: (${dual[0].x}, ${dual[0].y}) → (${dual[1].x}, ${dual[1].y})`)
+    zoomToTwoPoints(dual[0], dual[1], detail.legend)
     return
   }
-  const [x, y] = parsed
-  console.log(`-> 解析成功，坐标 (${x}, ${y})，开始缩放视图...`)
 
+  const single = parseSingleCenter(detail.center)
+  if (!single) {
+    console.warn('-> parseSingleCenter 解析失败，原始值:', detail.center)
+    return
+  }
+  const [x, y] = single
+  console.log(`-> 单坐标，缩放至: (${x}, ${y})`)
+  zoomToSinglePoint(x, y, detail.legend)
+}
+
+function zoomToSinglePoint(x: number, y: number, label: string) {
   try {
     const view = AcApDocManager.instance.curView
     const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
     if (typeof AcGeBox2d !== 'undefined' && view) {
       const pad = 20
       const box = new AcGeBox2d()
-      box.set(
-        { x: x - pad, y: y - pad },
-        { x: x + pad, y: y + pad },
-      )
+      box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
       view.zoomTo(box, 1.5)
-      console.log(`-> 缩放完成，构件 ${detail.legend} 坐标 (${x}, ${y})`)
+      console.log(`-> 缩放完成，构件 ${label} 坐标 (${x}, ${y})`)
     }
   }
   catch (e) {
@@ -1177,8 +1185,28 @@ function handleDetailSelect(detail: ComponentDetailDto) {
   }
 }
 
-/** 解析 center 字符串，支持 "(x, y)" 和 "x,y" 两种格式 */
-function parseCenter(center: string): [number, number] | null {
+function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: number }, label: string) {
+  try {
+    const view = AcApDocManager.instance.curView
+    const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
+    if (typeof AcGeBox2d !== 'undefined' && view) {
+      const minX = Math.min(p1.x, p2.x)
+      const minY = Math.min(p1.y, p2.y)
+      const maxX = Math.max(p1.x, p2.x)
+      const maxY = Math.max(p1.y, p2.y)
+      const box = new AcGeBox2d()
+      box.set({ x: minX, y: minY }, { x: maxX, y: maxY })
+      view.zoomTo(box, 1.5)
+      console.log(`-> 缩放完成，构件 ${label} 线段 [(${p1.x}, ${p1.y}) → (${p2.x}, ${p2.y})]`)
+    }
+  }
+  catch (e) {
+    console.warn('[handleDetailSelect] CAD 线段缩放失败:', e)
+  }
+}
+
+/** 解析单个坐标点 "(x, y)" 或 "x,y" */
+function parseSingleCenter(center: string): [number, number] | null {
   const trimmed = center.trim()
   const match = trimmed.match(/^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/)
   if (!match) return null
@@ -1186,6 +1214,21 @@ function parseCenter(center: string): [number, number] | null {
   const y = parseFloat(match[2])
   if (isNaN(x) || isNaN(y)) return null
   return [x, y]
+}
+
+/** 解析两个坐标点 "(x1, y1), (x2, y2)" */
+function parseDualCenter(center: string): [{ x: number; y: number }, { x: number; y: number }] | null {
+  const trimmed = center.trim()
+  const match = trimmed.match(
+    /^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*[\s,]+[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/,
+  )
+  if (!match) return null
+  const x1 = parseFloat(match[1])
+  const y1 = parseFloat(match[2])
+  const x2 = parseFloat(match[3])
+  const y2 = parseFloat(match[4])
+  if (isNaN(x1) || isNaN(y1) || isNaN(x2) || isNaN(y2)) return null
+  return [{ x: x1, y: y1 }, { x: x2, y: y2 }]
 }
 </script>
 

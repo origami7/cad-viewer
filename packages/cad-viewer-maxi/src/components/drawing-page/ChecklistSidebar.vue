@@ -207,7 +207,7 @@ import type {
   ComponentDetailDto,
   ComponentDetailGroupResponse,
 } from '../../api/project'
-import { createLocationMarker, clearAllLocationMarkers } from '../../composables/drawing-page'
+import { createLocationMarker, clearAllLocationMarkers, createLine, clearAllLines } from '../../composables/drawing-page'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -506,18 +506,36 @@ function handleDetailClick(detail: ComponentDetailDto) {
   console.log('detail.componentName:', detail.componentName)
 
   if (!detail.center) {
-    console.warn('-> center 字段为空，无法绘制标记')
+    console.warn('-> center 字段为空，无法绘制')
     return
   }
-  const parsed = parseCenter(detail.center)
-  if (!parsed) {
-    console.warn('-> parseCenter 解析失败，原始值:', detail.center)
-    return
-  }
-  const [x, y] = parsed
-  console.log(`-> 解析成功，坐标 (${x}, ${y})，开始绘制标记...`)
 
+  // 优先尝试解析两个坐标点（用于画线段）
+  const dual = parseDualCenter(detail.center)
+  if (dual) {
+    console.log(`-> 解析为双坐标，绘制线段: (${dual[0].x}, ${dual[0].y}) → (${dual[1].x}, ${dual[1].y})`)
+    clearAllLocationMarkers()
+    clearAllLines()
+    createLine({
+      points: [dual[0], dual[1]],
+      color: '#3761ff',
+      layerName: 'detail_line',
+    })
+    console.log('-> 线段绘制完成')
+    emit('detail-select', detail)
+    return
+  }
+
+  // 回退：解析单个坐标点，绘制 × 标记
+  const single = parseSingleCenter(detail.center)
+  if (!single) {
+    console.warn('-> parseSingleCenter 解析失败，原始值:', detail.center)
+    return
+  }
+  const [x, y] = single
+  console.log(`-> 解析为单坐标，绘制标记: (${x}, ${y})`)
   clearAllLocationMarkers()
+  clearAllLines()
   createLocationMarker({
     x,
     y,
@@ -528,8 +546,8 @@ function handleDetailClick(detail: ComponentDetailDto) {
   emit('detail-select', detail)
 }
 
-/** 解析 center 字符串，支持 "(x, y)" 和 "x,y" 两种格式 */
-function parseCenter(center: string): [number, number] | null {
+/** 解析单个坐标点 "(x, y)" 或 "x,y" */
+function parseSingleCenter(center: string): [number, number] | null {
   const trimmed = center.trim()
   const match = trimmed.match(/^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/)
   if (!match) return null
@@ -537,6 +555,21 @@ function parseCenter(center: string): [number, number] | null {
   const y = parseFloat(match[2])
   if (isNaN(x) || isNaN(y)) return null
   return [x, y]
+}
+
+/** 解析两个坐标点 "(x1, y1), (x2, y2)" */
+function parseDualCenter(center: string): [{ x: number; y: number }, { x: number; y: number }] | null {
+  const trimmed = center.trim()
+  const match = trimmed.match(
+    /^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*[\s,]+[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/,
+  )
+  if (!match) return null
+  const x1 = parseFloat(match[1])
+  const y1 = parseFloat(match[2])
+  const x2 = parseFloat(match[3])
+  const y2 = parseFloat(match[4])
+  if (isNaN(x1) || isNaN(y1) || isNaN(x2) || isNaN(y2)) return null
+  return [{ x: x1, y: y1 }, { x: x2, y: y2 }]
 }
 
 // ─── Splitter 拖拽 ───────────────────────────────────────────────────────────
