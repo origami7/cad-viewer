@@ -102,6 +102,7 @@ import {
   AcEdCommandStack,
   AcEdOpenMode,
 } from '@mlightcad/cad-simple-viewer'
+import { AcGeBox2d } from '@mlightcad/data-model'
 import { MlCadViewer } from '@mlightcad/cad-viewer'
 import { ElMessage } from 'element-plus'
 import { onUnmounted, ref } from 'vue'
@@ -1325,37 +1326,39 @@ function handleDetailSelect(detail: ComponentDetailDto) {
 function zoomToSinglePoint(x: number, y: number, label: string) {
   try {
     const view = AcApDocManager.instance.curView
-    const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
-    if (typeof AcGeBox2d !== 'undefined' && view) {
-      const pad = 20
-      const box = new AcGeBox2d()
-      box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
-      view.zoomTo(box, 1.5)
-      console.log(`-> 缩放完成，构件 ${label} 坐标 (${x}, ${y})`)
+    if (!view) {
+      console.warn('-> zoomToSinglePoint: curView 不可用')
+      return
     }
+    const pad = 200
+    const box = new AcGeBox2d()
+    box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
+    view.zoomTo(box, 1)
+    console.log(`-> 缩放完成，单点 (${x}, ${y})，pad=${pad}，构件=${label}`)
   }
   catch (e) {
-    console.warn('[handleDetailSelect] CAD 视图定位失败:', e)
+    console.warn('-> zoomToSinglePoint 失败:', e)
   }
 }
 
 function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: number }, label: string) {
   try {
     const view = AcApDocManager.instance.curView
-    const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
-    if (typeof AcGeBox2d !== 'undefined' && view) {
-      const minX = Math.min(p1.x, p2.x)
-      const minY = Math.min(p1.y, p2.y)
-      const maxX = Math.max(p1.x, p2.x)
-      const maxY = Math.max(p1.y, p2.y)
-      const box = new AcGeBox2d()
-      box.set({ x: minX, y: minY }, { x: maxX, y: maxY })
-      view.zoomTo(box, 1.5)
-      console.log(`-> 缩放完成，构件 ${label} 线段 [(${p1.x}, ${p1.y}) → (${p2.x}, ${p2.y})]`)
+    if (!view) {
+      console.warn('-> zoomToTwoPoints: curView 不可用')
+      return
     }
+    const minX = Math.min(p1.x, p2.x)
+    const minY = Math.min(p1.y, p2.y)
+    const maxX = Math.max(p1.x, p2.x)
+    const maxY = Math.max(p1.y, p2.y)
+    const box = new AcGeBox2d()
+    box.set({ x: minX, y: minY }, { x: maxX, y: maxY })
+    view.zoomTo(box, 1)
+    console.log(`-> 缩放完成，线段 [(${p1.x}, ${p1.y}) → (${p2.x}, ${p2.y})]，构件=${label}`)
   }
   catch (e) {
-    console.warn('[handleDetailSelect] CAD 线段缩放失败:', e)
+    console.warn('-> zoomToTwoPoints 失败:', e)
   }
 }
 

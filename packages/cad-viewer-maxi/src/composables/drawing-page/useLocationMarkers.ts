@@ -11,7 +11,8 @@ import {
   AcDbLayerTableRecord,
   AcDbLine,
   AcDbObjectId,
-  AcGePoint3d
+  AcGePoint3d,
+  AcGiLineWeight
 } from '@mlightcad/data-model'
 import { onScopeDispose } from 'vue'
 
@@ -22,6 +23,8 @@ export interface LocationMarker {
   id?: string
   color?: string
   layerName?: string
+  /** 线宽，CAD 单位，默认 50 (对应 LineWeight050) */
+  lineWidth?: number
 }
 
 interface LocationMarkerData {
@@ -37,6 +40,7 @@ class LocationMarkerManager {
   private static readonly LAYER_PREFIX = '$location_marker_'
   private static readonly DEFAULT_COLOR = '#FF0000'
   private static readonly MARKER_SIZE = 200
+  private static readonly DEFAULT_LINE_WIDTH = 50
 
   private markerMap: Map<string, LocationMarkerData> = new Map()
 
@@ -97,6 +101,10 @@ class LocationMarkerManager {
     return layerName
   }
 
+  private toAcGiLineWeight(value: number): AcGiLineWeight {
+    return (AcGiLineWeight as any)[`LineWeight${String(value).padStart(3, '0')}`] ?? AcGiLineWeight.LineWeight050
+  }
+
   private generateUniqueLayerName(): string {
     const db = this.getDatabase()
     if (!db) {
@@ -122,9 +130,11 @@ class LocationMarkerManager {
 
     const layerName = marker.layerName || this.generateUniqueLayerName()
     const color = marker.color || LocationMarkerManager.DEFAULT_COLOR
+    const lineWidth = marker.lineWidth ?? LocationMarkerManager.DEFAULT_LINE_WIDTH
 
     this.getOrCreateLayer(db, view, layerName)
     const acColor = this.parseColor(color)
+    const acLineWeight = this.toAcGiLineWeight(lineWidth)
 
     const size = LocationMarkerManager.MARKER_SIZE
     const x = marker.x
@@ -146,6 +156,8 @@ class LocationMarkerManager {
     line2.color = acColor
     line1.layer = layerName
     line2.layer = layerName
+    line1.lineWeight = acLineWeight
+    line2.lineWeight = acLineWeight
 
     db.tables.blockTable.modelSpace.appendEntity(line1)
     db.tables.blockTable.modelSpace.appendEntity(line2)

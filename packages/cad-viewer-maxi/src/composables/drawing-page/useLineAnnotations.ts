@@ -11,7 +11,8 @@ import {
   AcDbLayerTableRecord,
   AcDbLine,
   AcDbObjectId,
-  AcGePoint3d
+  AcGePoint3d,
+  AcGiLineWeight
 } from '@mlightcad/data-model'
 import { onScopeDispose } from 'vue'
 
@@ -25,6 +26,14 @@ export interface LineAnnotation {
   points: [LinePoint, LinePoint]
   color: string
   layerName: string
+  /** 线宽，CAD 单位，默认 50 (对应 LineWeight050) */
+  lineWidth?: number
+}
+
+const DEFAULT_LINE_WIDTH = 50
+
+function toAcGiLineWeight(value: number): AcGiLineWeight {
+  return (AcGiLineWeight as any)[`LineWeight${String(value).padStart(3, '0')}`] ?? AcGiLineWeight.LineWeight050
 }
 
 /** Line 标注数据 */
@@ -103,7 +112,7 @@ class LineAnnotationManager {
       return false
     }
 
-    const { points, color, layerName } = line
+    const { points, color, layerName, lineWidth = DEFAULT_LINE_WIDTH } = line
     if (points.length < 2) {
       console.warn('[LineAnnotationManager] Line needs at least 2 points')
       return false
@@ -111,6 +120,7 @@ class LineAnnotationManager {
 
     this.getOrCreateLayer(db, view, layerName)
     const acColor = this.parseColor(color)
+    const acLineWeight = toAcGiLineWeight(lineWidth)
 
     const [start, end] = points
     const dbLine = new AcDbLine(
@@ -119,6 +129,7 @@ class LineAnnotationManager {
     )
     dbLine.color = acColor
     dbLine.layer = layerName
+    dbLine.lineWeight = acLineWeight
 
     // 先添加到数据库（设置 ownerId 等属性）
     db.tables.blockTable.modelSpace.appendEntity(dbLine)

@@ -209,6 +209,7 @@ import type {
 } from '../../api/project'
 import { createLocationMarker, clearAllLocationMarkers, createLine, clearAllLines } from '../../composables/drawing-page'
 import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
+import { AcGeBox2d } from '@mlightcad/data-model'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -552,17 +553,15 @@ function handleDetailClick(detail: ComponentDetailDto) {
 function zoomToSinglePoint(x: number, y: number) {
   try {
     const view = AcApDocManager.instance.curView
-    const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
-    if (typeof AcGeBox2d !== 'undefined' && view) {
-      const pad = 200
-      const box = new AcGeBox2d()
-      box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
-      view.zoomTo(box, 1.5)
-      console.log(`-> 缩放完成，坐标 (${x}, ${y})`)
+    if (!view) {
+      console.warn('-> zoomToSinglePoint: curView 不可用')
+      return
     }
-    else {
-      console.warn('-> zoomToSinglePoint: view 或 AcGeBox2d 不可用')
-    }
+    const pad = 200
+    const box = new AcGeBox2d()
+    box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
+    view.zoomTo(box, 1)
+    console.log(`-> 缩放完成，单点 (${x}, ${y})，pad=${pad}`)
   }
   catch (e) {
     console.warn('-> zoomToSinglePoint 失败:', e)
@@ -572,20 +571,18 @@ function zoomToSinglePoint(x: number, y: number) {
 function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: number }) {
   try {
     const view = AcApDocManager.instance.curView
-    const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
-    if (typeof AcGeBox2d !== 'undefined' && view) {
-      const minX = Math.min(p1.x, p2.x)
-      const minY = Math.min(p1.y, p2.y)
-      const maxX = Math.max(p1.x, p2.x)
-      const maxY = Math.max(p1.y, p2.y)
-      const box = new AcGeBox2d()
-      box.set({ x: minX, y: minY }, { x: maxX, y: maxY })
-      view.zoomTo(box, 1.5)
-      console.log(`-> 缩放完成，线段 [(${p1.x}, ${p1.y}) → (${p2.x}, ${p2.y})]`)
+    if (!view) {
+      console.warn('-> zoomToTwoPoints: curView 不可用')
+      return
     }
-    else {
-      console.warn('-> zoomToTwoPoints: view 或 AcGeBox2d 不可用')
-    }
+    const minX = Math.min(p1.x, p2.x)
+    const minY = Math.min(p1.y, p2.y)
+    const maxX = Math.max(p1.x, p2.x)
+    const maxY = Math.max(p1.y, p2.y)
+    const box = new AcGeBox2d()
+    box.set({ x: minX, y: minY }, { x: maxX, y: maxY })
+    view.zoomTo(box, 1)
+    console.log(`-> 缩放完成，线段 [(${p1.x}, ${p1.y}) → (${p2.x}, ${p2.y})]`)
   }
   catch (e) {
     console.warn('-> zoomToTwoPoints 失败:', e)

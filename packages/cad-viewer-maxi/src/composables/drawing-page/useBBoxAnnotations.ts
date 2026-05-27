@@ -11,7 +11,8 @@ import {
   AcDbLayerTableRecord,
   AcDbObjectId,
   AcDbPolyline,
-  AcGePoint2d
+  AcGePoint2d,
+  AcGiLineWeight
 } from '@mlightcad/data-model'
 import { onScopeDispose } from 'vue'
 
@@ -25,6 +26,14 @@ export interface BBoxAnnotation {
   color: string
   layerName: string
   transparency?: number
+  /** 线宽，CAD 单位，默认 50 (对应 LineWeight050) */
+  lineWidth?: number
+}
+
+const DEFAULT_LINE_WIDTH = 50
+
+function toAcGiLineWeight(value: number): AcGiLineWeight {
+  return (AcGiLineWeight as any)[`LineWeight${String(value).padStart(3, '0')}`] ?? AcGiLineWeight.LineWeight050
 }
 
 interface BBoxData {
@@ -101,7 +110,7 @@ class BBoxAnnotationManager {
       return false
     }
 
-    const { points, color, layerName } = bbox
+    const { points, color, layerName, lineWidth = DEFAULT_LINE_WIDTH } = bbox
     if (points.length < 4) {
       console.warn('[BBoxAnnotationManager] BBox needs at least 4 points')
       return false
@@ -109,6 +118,7 @@ class BBoxAnnotationManager {
 
     this.getOrCreateLayer(db, view, layerName)
     const acColor = this.parseColor(color)
+    const acLineWeight = toAcGiLineWeight(lineWidth)
 
     const polyline = new AcDbPolyline()
     polyline.closed = true
@@ -117,6 +127,7 @@ class BBoxAnnotationManager {
     }
     polyline.color = acColor
     polyline.layer = layerName
+    polyline.lineWeight = acLineWeight
     db.tables.blockTable.modelSpace.appendEntity(polyline)
     view.addEntity(polyline)
 
