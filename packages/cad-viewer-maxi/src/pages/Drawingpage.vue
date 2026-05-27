@@ -514,7 +514,7 @@ function applyStepUpdate(
     estimatedDuration: stepDef?.estimatedDuration ?? 20,
     percentage,
     status,
-    startTime: status === 'running' && idx === -1 ? Date.now() : undefined,
+    startTime: status === 'running' ? Date.now() : undefined,
   }
 
   if (idx >= 0) {

@@ -360,7 +360,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, watch, onMounted, onUnmounted } from 'vue'
 import {
   ArrowRight,
   Back,
@@ -493,12 +493,58 @@ const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTi
   { id: 'other-component-complete', name: '其他构件生成',   timeWindow: 0, estimatedDuration: 120 },
 ]
 
+// ─── Running 步骤进度动画 ────────────────────────────────────────────────────
+
+/** 每个 running 步骤的模拟进度：0 → 90%，在 estimatedDuration 内完成 */
+const ANIM_TARGET = 90
+let _rafId: number | null = null
+
+/** 内部状态：记录每个步骤的模拟进度（仅对 running 步骤有效） */
+const _simProgress = reactive<Record<string, number>>({})
+
+function _tick() {
+  const now = Date.now()
+  let dirty = false
+  resolvedRows.value.forEach((row) => {
+    if (row.status === 'running' && row.startTime) {
+      const elapsed = (now - row.startTime) / 1000
+      const raw = Math.min((elapsed / row.estimatedDuration) * ANIM_TARGET, ANIM_TARGET)
+      const prev = _simProgress[row.id] ?? 0
+      if (Math.abs(raw - prev) > 0.1) {
+        _simProgress[row.id] = raw
+        dirty = true
+      }
+    }
+  })
+  if (dirty) {
+    // 触发 Vue 响应式更新（通过 reactive 对象修改）
+    Object.assign(_simProgress, {})
+  }
+  _rafId = requestAnimationFrame(_tick)
+}
+
+onMounted(() => {
+  _rafId = requestAnimationFrame(_tick)
+})
+
+onUnmounted(() => {
+  if (_rafId !== null) cancelAnimationFrame(_rafId)
+})
+
 // ─── Overview table ─────────────────────────────────────────────────────────
 
 const resolvedRows = computed(() =>
   STEP_DEFINITIONS.map((def) => {
     const live = props.steps.find((s) => s.id === def.id)
-    return live ?? { ...def, percentage: 0, status: 'pending' as StepStatus }
+    const base = live ?? { ...def, percentage: 0, status: 'pending' as StepStatus }
+    // running 步骤：从 startTime 开始模拟进度 0 → 90%，完成后才变为 100
+    if (base.status === 'running') {
+      return {
+        ...base,
+        percentage: Math.round(_simProgress[def.id] ?? 0),
+      }
+    }
+    return base
   }),
 )
 
