@@ -1039,7 +1039,7 @@ async function handleChatSend(query: string) {
         columns: record.columns,
         total: record.total,
         rows: record.rows,
-        type: tableType as 1 | 2,
+        type: tableType === 1 || tableType === 2 ? tableType : 1,
       },
     })
   }

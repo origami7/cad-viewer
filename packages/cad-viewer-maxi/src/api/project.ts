@@ -547,7 +547,7 @@ export interface GetResultResponse {
   msg: string
   data: {
     records: GetResultRecord[]
-    type: 0 | 1 | 2
+    type: 0 | 1 | 2 | 200
   } | null
 }
 
@@ -569,7 +569,7 @@ export async function getResultApi(req: GetResultRequest): Promise<GetResultResp
   }
 
   const result: GetResultResponse = await response.json()
-  if (result.code !== 0) {
+  if (result.code !== 200) {
     throw new Error(result.msg || '查询失败')
   }
 
