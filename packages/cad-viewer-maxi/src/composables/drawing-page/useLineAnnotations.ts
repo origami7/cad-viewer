@@ -38,7 +38,7 @@ function toAcGiLineWeight(value: number): AcGiLineWeight {
 
 /** Line 标注数据 */
 interface LineData {
-  lineId: AcDbObjectId
+  ids: AcDbObjectId[]
 }
 
 /** Line 标注管理器类 */
@@ -136,9 +136,10 @@ class LineAnnotationManager {
     // 再通知视图渲染
     view.addEntity(dbLine)
 
-    this.lineMap.set(layerName, {
-      lineId: dbLine.objectId
-    })
+    // 同一图层支持多条线，append 而非覆盖
+    const existing = this.lineMap.get(layerName) ?? { ids: [] }
+    existing.ids.push(dbLine.objectId)
+    this.lineMap.set(layerName, existing)
 
     return true
   }
@@ -170,8 +171,10 @@ class LineAnnotationManager {
     if (!db) return false
     const data = this.lineMap.get(layerName)
     if (!data) return false
-    const entity = db.tables.blockTable.getEntityById(data.lineId)
-    if (entity) entity.erase()
+    for (const id of data.ids) {
+      const entity = db.tables.blockTable.getEntityById(id)
+      if (entity) entity.erase()
+    }
     this.lineMap.delete(layerName)
     return true
   }

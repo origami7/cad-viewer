@@ -38,18 +38,14 @@
       <div class="panels-wrapper" :style="{ height: panelsHeight }">
 
         <!-- 上：工程量清单 -->
-        <div class="panel panel--bill">
+        <div class="panel panel--bill" v-loading="detailLoading" element-loading-text="加载中...">
           <div class="panel-header">
             <el-icon class="panel-icon"><Tickets /></el-icon>
             <span class="panel-title">工程量清单</span>
             <span class="panel-count">{{ flatDisplayList.length }}</span>
           </div>
 
-          <div
-            class="bill-table-wrap"
-            v-loading="detailLoading"
-            element-loading-text="加载中..."
-          >
+          <div class="bill-table-wrap">
             <table class="bill-table">
               <thead>
                 <tr>
@@ -568,6 +564,20 @@ const activeProps = computed<PropertyItem[]>(() => {
  * 双坐标（两点线段）用 createLine 绘制，单坐标用 createLocationMarker 标注。
  * 全部标注完成后自动框选所有坐标。
  */
+/**
+ * 将分组信息生成为 CAD 图层名。
+ * 格式：$detail_{componentName}_{specification}_{material}，自动过滤非法字符。
+ */
+function getGroupLayerName(group: ComponentDetailGroupResponse): string {
+  const sanitize = (s: string) => s.replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '_').replace(/_+/g, '_')
+  const parts = [
+    group.componentName,
+    group.specification,
+    group.material,
+  ].filter(Boolean).map(sanitize)
+  return '$detail_' + parts.join('_')
+}
+
 function markAllDetailsOnCanvas(groups: ComponentDetailGroupResponse[]) {
   clearAllLocationMarkers()
   clearAllLines()
@@ -575,6 +585,8 @@ function markAllDetailsOnCanvas(groups: ComponentDetailGroupResponse[]) {
   const allPoints: { x: number; y: number }[] = []
 
   for (const group of groups) {
+    const layerName = getGroupLayerName(group)
+
     for (const detail of group.details ?? []) {
       if (!detail.center) continue
 
@@ -583,7 +595,7 @@ function markAllDetailsOnCanvas(groups: ComponentDetailGroupResponse[]) {
         createLine({
           points: [dual[0], dual[1]],
           color: '#3761ff',
-          layerName: 'detail_line',
+          layerName,
         })
         allPoints.push(dual[0], dual[1])
       }
@@ -596,6 +608,7 @@ function markAllDetailsOnCanvas(groups: ComponentDetailGroupResponse[]) {
           y,
           label: detail.legend ?? detail.componentName ?? '',
           color: '#3761ff',
+          layerName,
         })
         allPoints.push({ x, y })
       }
@@ -849,6 +862,7 @@ function onSearchInput() {
   --bill-height: 62%;
   height: var(--bill-height, 62%);
   flex-basis: var(--bill-height, 62%);
+  overflow: hidden;
 }
 
 .panel--props {
