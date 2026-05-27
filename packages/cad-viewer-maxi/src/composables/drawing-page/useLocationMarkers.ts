@@ -36,7 +36,7 @@ class LocationMarkerManager {
 
   private static readonly LAYER_PREFIX = '$location_marker_'
   private static readonly DEFAULT_COLOR = '#FF0000'
-  private static readonly MARKER_SIZE = 5
+  private static readonly MARKER_SIZE = 200
 
   private markerMap: Map<string, LocationMarkerData> = new Map()
 

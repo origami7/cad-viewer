@@ -207,6 +207,7 @@ import type {
   ComponentDetailDto,
   ComponentDetailGroupResponse,
 } from '../../api/project'
+import { createLocationMarker, clearAllLocationMarkers } from '../../composables/drawing-page'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -499,7 +500,43 @@ const activeProps = computed<PropertyItem[]>(() => {
 })
 
 function handleDetailClick(detail: ComponentDetailDto) {
+  console.log('--- 构件明细条目点击 ---')
+  console.log('detail.center:', detail.center)
+  console.log('detail.legend:', detail.legend)
+  console.log('detail.componentName:', detail.componentName)
+
+  if (!detail.center) {
+    console.warn('-> center 字段为空，无法绘制标记')
+    return
+  }
+  const parsed = parseCenter(detail.center)
+  if (!parsed) {
+    console.warn('-> parseCenter 解析失败，原始值:', detail.center)
+    return
+  }
+  const [x, y] = parsed
+  console.log(`-> 解析成功，坐标 (${x}, ${y})，开始绘制标记...`)
+
+  clearAllLocationMarkers()
+  createLocationMarker({
+    x,
+    y,
+    label: detail.legend ?? detail.componentName ?? '',
+    color: '#3761ff',
+  })
+  console.log('-> 标记绘制完成')
   emit('detail-select', detail)
+}
+
+/** 解析 center 字符串，支持 "(x, y)" 和 "x,y" 两种格式 */
+function parseCenter(center: string): [number, number] | null {
+  const trimmed = center.trim()
+  const match = trimmed.match(/^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/)
+  if (!match) return null
+  const x = parseFloat(match[1])
+  const y = parseFloat(match[2])
+  if (isNaN(x) || isNaN(y)) return null
+  return [x, y]
 }
 
 // ─── Splitter 拖拽 ───────────────────────────────────────────────────────────

@@ -1143,10 +1143,22 @@ onUnmounted(() => {
 })
 
 function handleDetailSelect(detail: ComponentDetailDto) {
-  if (!detail.center) return
+  console.log('--- handleDetailSelect 触发 ---')
+  console.log('detail.center:', detail.center)
+
+  if (!detail.center) {
+    console.warn('-> center 字段为空，跳过缩放')
+    return
+  }
+  const parsed = parseCenter(detail.center)
+  if (!parsed) {
+    console.warn('-> parseCenter 解析失败，原始值:', detail.center)
+    return
+  }
+  const [x, y] = parsed
+  console.log(`-> 解析成功，坐标 (${x}, ${y})，开始缩放视图...`)
+
   try {
-    const [x, y] = detail.center.split(',').map(Number)
-    if (isNaN(x) || isNaN(y)) return
     const view = AcApDocManager.instance.curView
     const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
     if (typeof AcGeBox2d !== 'undefined' && view) {
@@ -1157,12 +1169,23 @@ function handleDetailSelect(detail: ComponentDetailDto) {
         { x: x + pad, y: y + pad },
       )
       view.zoomTo(box, 1.5)
-      console.log(`[ChecklistSidebar] 缩放至构件 ${detail.legend} 坐标 (${x}, ${y})`)
+      console.log(`-> 缩放完成，构件 ${detail.legend} 坐标 (${x}, ${y})`)
     }
   }
   catch (e) {
-    console.warn('[ChecklistSidebar] CAD 视图定位失败:', e)
+    console.warn('[handleDetailSelect] CAD 视图定位失败:', e)
   }
+}
+
+/** 解析 center 字符串，支持 "(x, y)" 和 "x,y" 两种格式 */
+function parseCenter(center: string): [number, number] | null {
+  const trimmed = center.trim()
+  const match = trimmed.match(/^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/)
+  if (!match) return null
+  const x = parseFloat(match[1])
+  const y = parseFloat(match[2])
+  if (isNaN(x) || isNaN(y)) return null
+  return [x, y]
 }
 </script>
 
