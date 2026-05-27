@@ -335,12 +335,10 @@
             class="chat-input"
             @update:model-value="emit('update:inputText', $event)"
           />
-          <div class="input-actions">
-            <el-button type="primary" class="send-btn" @click="emit('send')">
-              <el-icon><Promotion /></el-icon>
-              发送
-            </el-button>
-          </div>
+          <el-button type="primary" class="send-btn" @click="emit('send')">
+            <el-icon><Promotion /></el-icon>
+            发送
+          </el-button>
         </div>
       </div>
 
@@ -1021,11 +1019,12 @@ const handleOpenBim = () => {
   border-radius: 12px;
   padding: 16px;
   border: 1px solid #e8e8e8;
+  position: relative;
 }
 .chat-input :deep(.el-textarea) { border: none; }
 .chat-input :deep(.el-textarea__inner) {
   border: none !important;
-  padding: 8px 12px;
+  padding: 8px 12px 32px;
   font-size: 15px;
   line-height: 1.6;
   background: transparent;
@@ -1036,14 +1035,10 @@ const handleOpenBim = () => {
   box-shadow: none !important;
   border: none !important;
 }
-.input-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 12px;
-  border-top: 1px solid #f0f0f0;
-}
 .send-btn {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
   padding: 10px 24px;
   font-size: 15px;
   border-radius: 12px;
