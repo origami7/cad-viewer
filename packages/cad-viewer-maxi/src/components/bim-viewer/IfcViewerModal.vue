@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch } from 'vue'
+import { ref, shallowRef, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getFloorList } from '@/api/floor'
 import type { FloorRecord } from '@/api/floor'
@@ -33,7 +33,6 @@ const loading = ref(false)
 const treeData = shallowRef<TreeNode[]>([])
 const selectedFloorId = ref<number | null>(null)
 
-/** Whether the "confirm" button should be enabled */
 const confirmDisabled = computed(() => selectedFloorId.value === null)
 
 // ─── Data fetching ────────────────────────────────────────────────────────────
@@ -144,88 +143,384 @@ watch(
     if (open) loadFloors()
   },
 )
+
+onMounted(() => {
+  if (props.modelValue) loadFloors()
+})
 </script>
 
 <template>
-  <el-dialog
-    :model-value="modelValue"
-    title="三维查看"
-    width="500px"
-    :close-on-click-modal="false"
-    class="ifc-viewer-modal"
-    @update:model-value="emit('update:modelValue', $event)"
-    @close="handleCancel"
-  >
-    <!-- Tree table -->
-    <div class="tree-wrap" v-loading="loading" element-loading-text="加载中...">
-      <el-table
-        :data="treeData"
-        :row-key="(row: TreeNode) => row.id"
-        :tree-props="{ children: 'children' }"
-        :default-expand-all="true"
-        border
-        size="small"
-        class="ifc-tree-table"
-      >
-        <el-table-column prop="name" label="图层构件" min-width="300" />
+  <Teleport to="body">
+    <Transition name="modal-fade">
+      <div v-if="modelValue" class="modal-overlay" @click.self="handleCancel">
+        <div class="modal-content">
+          <!-- Header -->
+          <div class="modal-header">
+            <h2 class="modal-title">三维查看</h2>
+            <button class="modal-close" @click="handleCancel">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
 
-        <el-table-column label="显示图元" width="100" align="center">
-          <template #default="{ row }">
-            <el-radio
-              v-if="row.level === 'floor'"
-              v-model="selectedFloorId"
-              :value="row.floorId"
-              @change="onSelectFloor(row.floorId!)"
-            >&nbsp;</el-radio>
-          </template>
-        </el-table-column>
-      </el-table>
+          <!-- Body -->
+          <div class="modal-body">
+            <!-- Loading -->
+            <div v-if="loading" class="loading-state">
+              <div class="spinner" />
+              <span>加载中...</span>
+            </div>
 
-      <div v-if="!loading && treeData.length === 0" class="empty-state">
-        暂无楼层数据
+            <!-- Empty -->
+            <div v-else-if="treeData.length === 0" class="empty-state">
+              暂无楼层数据
+            </div>
+
+            <!-- Tree -->
+            <div v-else class="tree-container">
+              <ul class="tree-list">
+                <template v-for="building in treeData" :key="building.id">
+                  <!-- Building -->
+                  <li class="tree-item tree-item--building">
+                    <span class="tree-label">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="9 22 9 12 15 12 15 22" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      {{ building.name }}
+                    </span>
+                    <ul class="tree-list tree-list--nested">
+                      <template v-for="system in building.children" :key="system.id">
+                        <!-- System -->
+                        <li class="tree-item tree-item--system">
+                          <span class="tree-label">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <circle cx="12" cy="12" r="3" stroke-linecap="round" stroke-linejoin="round"/>
+                              <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            {{ system.name }}
+                          </span>
+                          <ul class="tree-list tree-list--nested">
+                            <template v-for="floor in system.children" :key="floor.id">
+                              <!-- Floor -->
+                              <li
+                                class="tree-item tree-item--floor"
+                                :class="{ 'tree-item--selected': selectedFloorId === floor.floorId }"
+                              >
+                                <label class="floor-option">
+                                  <span
+                                    class="radio-custom"
+                                    :class="{ 'radio-custom--checked': selectedFloorId === floor.floorId }"
+                                    @click="onSelectFloor(floor.floorId!)"
+                                  />
+                                  <span class="floor-name">{{ floor.name }}</span>
+                                </label>
+                              </li>
+                            </template>
+                          </ul>
+                        </li>
+                      </template>
+                    </ul>
+                  </li>
+                </template>
+              </ul>
+            </div>
+
+            <!-- Hint -->
+            <p class="hint-text">
+              目前仅支持单楼层三维模型的查看，请选择楼层后点击确认
+            </p>
+          </div>
+
+          <!-- Footer -->
+          <div class="modal-footer">
+            <button class="btn-secondary" @click="handleCancel">取消</button>
+            <button class="btn-primary" :disabled="confirmDisabled" @click="handleConfirm">确定</button>
+          </div>
+        </div>
       </div>
-    </div>
-
-    <!-- Hint text -->
-    <p class="hint-text">
-      注：目前仅支持单楼层三维模型的查看，请选择单楼层后点击确认
-    </p>
-
-    <template #footer>
-      <el-button @click="handleCancel">取消</el-button>
-      <el-button type="primary" :disabled="confirmDisabled" @click="handleConfirm">
-        确定
-      </el-button>
-    </template>
-  </el-dialog>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
-.tree-wrap {
-  max-height: 420px;
+/* ── Overlay & Container ────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(15, 23, 42, 0.5);
+}
+
+.modal-content {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  margin: 1rem;
+  border-radius: 1rem;
+  background-color: #ffffff;
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.modal-title {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: #0f172a;
+  margin: 0;
+}
+
+.modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  color: #94a3b8;
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.modal-close:hover {
+  color: #0f172a;
+  background-color: #f1f5f9;
+}
+
+/* ── Body ──────────────────────────────────────────────────────────────── */
+.modal-body {
+  padding: 1.25rem 1.5rem;
+  max-height: 65vh;
   overflow-y: auto;
 }
 
-.ifc-tree-table {
-  font-size: 13px;
+/* ── Loading / Empty ──────────────────────────────────────────────────── */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 3rem 0;
+  color: #94a3b8;
+  font-size: 0.875rem;
 }
 
-.ifc-tree-table :deep(.el-table__header-wrapper th) {
-  background-color: #e8f4ff;
-  color: #333;
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #e2e8f0;
+  border-top-color: #1a56db;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .empty-state {
-  padding: 32px 0;
+  padding: 3rem 0;
   text-align: center;
-  color: #999;
-  font-size: 13px;
+  color: #94a3b8;
+  font-size: 0.875rem;
 }
 
+/* ── Tree ──────────────────────────────────────────────────────────────── */
+.tree-container {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.tree-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree-list--nested {
+  padding-left: 1.25rem;
+}
+
+.tree-item {
+  border-bottom: 1px solid #eef2f7;
+}
+
+.tree-item:last-child {
+  border-bottom: none;
+}
+
+.tree-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  color: #374151;
+  user-select: none;
+}
+
+.tree-item--building .tree-label {
+  font-weight: 600;
+  color: #0f172a;
+  background-color: #f8fafc;
+}
+
+.tree-item--system .tree-label {
+  font-weight: 500;
+  color: #475569;
+}
+
+.tree-item--floor {
+  cursor: pointer;
+}
+
+.tree-item--floor .tree-label {
+  padding: 0.5rem 1rem;
+}
+
+.tree-item--floor:hover {
+  background-color: #f0f7ff;
+}
+
+.tree-item--selected {
+  background-color: #eff6ff;
+}
+
+.tree-item--selected .floor-name {
+  color: #1a56db;
+  font-weight: 500;
+}
+
+/* ── Floor radio ────────────────────────────────────────────────────────── */
+.floor-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.floor-name {
+  font-size: 0.875rem;
+  color: #374151;
+}
+
+.radio-custom {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #d1d5db;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+  position: relative;
+}
+
+.radio-custom::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.radio-custom--checked {
+  border-color: #1a56db;
+  background-color: #1a56db;
+}
+
+.radio-custom--checked::after {
+  opacity: 1;
+}
+
+/* ── Hint text ─────────────────────────────────────────────────────────── */
 .hint-text {
-  margin: 12px 0 0;
-  font-size: 12px;
-  color: #666;
+  margin: 1rem 0 0;
+  font-size: 0.8125rem;
+  color: #94a3b8;
   line-height: 1.6;
+}
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #eef2f7;
+}
+
+.btn-primary,
+.btn-secondary {
+  padding: 0.5625rem 1.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  border: none;
+  cursor: pointer;
+  border-radius: 0.75rem;
+}
+
+.btn-primary {
+  background-color: #1a56db;
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: #1e40af;
+}
+
+.btn-primary:disabled {
+  background-color: #93c5fd;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: #ffffff;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+.btn-secondary:hover {
+  color: #1a56db;
+  border-color: #1a56db;
+  background-color: #f0f7ff;
+}
+
+/* ── Transition ─────────────────────────────────────────────────────────── */
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: all 0.3s ease;
+}
+
+.modal-fade-enter-from,
+.modal-fade-leave-to {
+  opacity: 0;
+}
+
+.modal-fade-enter-from .modal-content,
+.modal-fade-leave-to .modal-content {
+  transform: scale(0.96);
 }
 </style>
