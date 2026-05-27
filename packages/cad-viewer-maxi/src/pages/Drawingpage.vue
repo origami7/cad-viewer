@@ -26,6 +26,7 @@
       v-model:collapsed="sidebarCollapsed"
       :project-id="store.projectId"
       :tree-data="billTree"
+      :bill-loading="billLoading"
       @node-select="handleNodeSelect"
       @detail-select="handleDetailSelect"
     />
@@ -389,6 +390,9 @@ let componentPollStarted = false
 /** getComponent 轮询是否已完成（返回 status=1 或全部流程结束） */
 let componentPollDone = false
 
+/** 工程量清单加载中（getComponent 轮询进行中） */
+const billLoading = ref(false)
+
 /** Fixed 5-step plan; rows appear even when not yet started */
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
   { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
@@ -612,6 +616,7 @@ async function _poll(projectId: number) {
     // circuit_detection_node 变为 completed → 启动独立轮询，每 10s 调用一次 getComponent，直到返回 status=1
     if (componentCompleted && !componentPollStarted && !componentPollDone) {
       componentPollStarted = true
+      billLoading.value = true
       pollComponentUntilDone(projectId)
     }
 
@@ -662,6 +667,7 @@ function abortComponentPoll() {
     clearTimeout(componentPollTimer)
     componentPollTimer = null
   }
+  billLoading.value = false
 }
 
 /**
@@ -681,6 +687,7 @@ async function pollComponentUntilDone(projectId: number) {
     // getComponent.status === 1（执行完成）或全局流程已全部结束 → 停止轮询
     if (raw.status === 1) {
       componentPollDone = true
+      billLoading.value = false
       abortComponentPoll()
       console.log('[DEBUG] getComponent 完成（status=1），停止轮询:', componentData.value)
       return
