@@ -198,7 +198,7 @@ const handleFileSubmit = async (file: File | null, text: string, ossUrl: string)
 
   if (ossUrl) {
     try {
-      const projectIdStr = await createProject(file.name, ossUrl)
+      const projectIdStr = await createProject(file.name.replace(/\.[^.]+$/, ''), ossUrl)
       store.projectId = Number(projectIdStr)
       store.projectName = file.name.replace(/\.[^.]+$/, '')
       store.selectedFile = file

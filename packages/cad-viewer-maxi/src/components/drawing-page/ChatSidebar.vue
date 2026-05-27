@@ -463,6 +463,8 @@ const emit = defineEmits<{
   'ai-fix': []
   'export-bill': []
   'export-bim': []
+  /** 算量主流程全部完成（所有步骤 status=completed），允许进入 text2sql 对话 */
+  'task-complete': []
   /** 打开 Excel 查看弹窗 */
   'open-excel': [url: string, title?: string]
   /** 打开 BIM 查看器弹窗 */
@@ -498,6 +500,15 @@ const activeStepIndex = computed(() =>
 const allStepsCompleted = computed(() =>
   resolvedRows.value.every((s) => s.status === 'completed'),
 )
+
+/**
+ * 当 allStepsCompleted 首次由 false 变为 true 时（即算量主流程完成），
+ * 通知父组件允许进入 text2sql 对话流程。
+ * 仅触发一次，避免重复 emit。
+ */
+watch(allStepsCompleted, (done) => {
+  if (done) emit('task-complete')
+})
 
 const overallPercentage = computed(() => {
   const rows = resolvedRows.value

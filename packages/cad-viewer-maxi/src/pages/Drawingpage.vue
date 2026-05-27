@@ -18,6 +18,7 @@
       @open-excel="openExcelViewer"
       @open-bim="handleOpenBim"
       @open-table="openTableViewer"
+      @task-complete="hasCompletedTask = true"
     />
 
     <!-- 中间：工程量清单侧边栏 -->
@@ -1111,7 +1112,6 @@ async function pollBimUntilDone(projectId: number) {
           },
         })
         ElMessage.success('BIM 模型生成成功')
-        hasCompletedTask.value = true
       }
       else {
         ElMessage.warning('BIM 模型已生成，但未返回链接')
@@ -1161,7 +1161,6 @@ async function pollQtoUntilDone(projectId: number) {
       else {
         ElMessage.warning('工程量清单已生成，但未返回下载链接')
       }
-      hasCompletedTask.value = true
       return
     }
 
