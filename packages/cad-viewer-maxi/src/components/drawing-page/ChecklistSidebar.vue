@@ -145,55 +145,55 @@
             v-loading="detailLoading"
             element-loading-text="正在获取属性明细..."
           >
-            <!-- API 错误提示 -->
-            <div v-if="detailError" class="props-error">
-              <span>{{ detailError }}</span>
+            <!-- 分组 Tab（多组时显示） -->
+            <div v-if="groupTabs.length > 1" class="group-tabs">
+              <button
+                v-for="(tab, i) in groupTabs"
+                :key="i"
+                :class="['group-tab', { 'is-active': activeGroupIndex === i }]"
+                @click="activeGroupIndex = i"
+              >
+                {{ tab.label }}
+              </button>
             </div>
 
-            <!-- 有分组数据时展示明细列表 -->
-            <template v-else-if="detailGroups.length > 0">
-              <div
-                v-for="(group, gi) in detailGroups"
-                :key="gi"
-                class="detail-group"
-              >
-                <div class="detail-group-header">
-                  <span class="group-title">{{ group.componentName }}</span>
-                  <span class="group-total">× {{ group.totalAmount }} {{ group.unit }}</span>
-                </div>
-                <table class="detail-table">
-                  <tbody>
-                    <tr v-for="item in group.details" :key="item.id" class="detail-row" @click="handleDetailClick(item)">
-                      <td class="detail-id">{{ item.legend }}</td>
-                      <td class="detail-info">
-                        <span class="detail-name">{{ item.componentName }}</span>
-                        <span v-if="item.model" class="detail-model">{{ item.model }}</span>
-                      </td>
-                      <td class="detail-amount">{{ item.amount }}</td>
+            <!-- 构件属性表（双列表格：左侧属性名，右侧属性值） -->
+            <div v-if="activeNode || detailGroups.length > 0" class="props-table-wrap-inner">
+              <table class="props-two-col-table">
+                <thead>
+                  <tr>
+                    <th class="col-key">属性信息</th>
+                    <th class="col-val">属性值</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-if="detailGroups.length > 0">
+                    <!-- 分组模式下，展示当前 Tab 组的公共字段 -->
+                    <tr v-for="prop in activeProps" :key="prop.key">
+                      <td class="prop-key-cell">{{ prop.key }}</td>
+                      <td class="prop-val-cell" :title="String(prop.value)">{{ prop.value }}</td>
                     </tr>
-                  </tbody>
-                </table>
-              </div>
-            </template>
-
-            <!-- 有选中节点但无分组数据时展示属性表 -->
-            <table v-else-if="activeNode" class="props-table">
-              <tbody>
-                <tr
-                  v-for="prop in activeProps"
-                  :key="prop.key"
-                  :class="{ 'prop-row--highlight': prop.highlight }"
-                >
-                  <td class="prop-key">{{ prop.key }}</td>
-                  <td class="prop-val" :title="String(prop.value)">{{ prop.value }}</td>
-                </tr>
-              </tbody>
-            </table>
+                    <!-- 明细合计行（details.amount 之和） -->
+                    <tr class="prop-row--sum">
+                      <td class="prop-key-cell">合计数量</td>
+                      <td class="prop-val-cell prop-val--highlight">{{ computedTotalAmount }}</td>
+                    </tr>
+                  </template>
+                  <template v-else>
+                    <!-- 无分组时，展示节点自身属性 -->
+                    <tr v-for="prop in activeProps" :key="prop.key">
+                      <td class="prop-key-cell">{{ prop.key }}</td>
+                      <td class="prop-val-cell" :title="String(prop.value)">{{ prop.value }}</td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
 
             <!-- 无选中节点时展示空状态 -->
             <div v-else class="props-empty">
               <el-icon class="props-empty-icon"><Document /></el-icon>
-              <span>请从上方清单选择构件查看属性</span>
+              <span>从上方清单选择构件查看属性</span>
             </div>
           </div>
         </div>
@@ -445,6 +445,8 @@ const activeNode = ref<BillNode | null>(null)
 const detailGroups = ref<ComponentDetailGroupResponse[]>([])
 const detailLoading = ref(false)
 const detailError = ref<string | null>(null)
+/** 当前选中的分组 Tab 索引 */
+const activeGroupIndex = ref(0)
 
 async function loadComponentDetail(node: BillNode) {
   console.log('3. 当前 projectId:', props.projectId)
@@ -478,6 +480,9 @@ async function loadComponentDetail(node: BillNode) {
       material: (p['material'] as string) || null,
     })
     console.log('-> 请求成功，返回数据:', detailGroups.value)
+
+    // 加载完成后，将该叶子节点下所有 details 的坐标标注到画布
+    markAllDetailsOnCanvas(detailGroups.value)
   }
   catch (err: unknown) {
     console.error('-> 请求抛出异常:', err)
@@ -502,125 +507,122 @@ function selectNode(node: BillNode) {
 
   activeId.value = node.id
   activeNode.value = node
+  activeGroupIndex.value = 0
   loadComponentDetail(node)
   emit('node-select', node)
 }
 
 // ─── 构件属性表 ──────────────────────────────────────────────────────────────
 
+/** 各分组的 Tab 标签列表 */
+const groupTabs = computed<{ label: string; group: ComponentDetailGroupResponse }[]>(() =>
+  detailGroups.value.map((g) => {
+    const parts = [g.specification, g.material].filter(Boolean)
+    const label = parts.length > 0 ? parts.join(' / ') : g.componentName ?? '未命名'
+    return { label, group: g }
+  }),
+)
+
+/** 当前选中分组 */
+const activeGroup = computed<ComponentDetailGroupResponse | null>(() =>
+  detailGroups.value[activeGroupIndex.value] ?? null,
+)
+
+/** details[].amount 之和（绕过 API 返回的 totalAmount，由前端自行计算） */
+const computedTotalAmount = computed<number>(() => {
+  if (!detailGroups.value.length) return 0
+  return detailGroups.value.reduce((sum, g) => {
+    return sum + (g.details ?? []).reduce((s, d) => s + (d.amount ?? 0), 0)
+  }, 0)
+})
+
+/** 当前 Tab 的构件属性 */
 const activeProps = computed<PropertyItem[]>(() => {
   if (!activeNode.value) return []
-  // 从 API 返回的分组数据直接取第一条记录的字段展示
-  if (detailGroups.value.length > 0) {
-    const g = detailGroups.value[0]
+  const g = activeGroup.value
+  if (g) {
     return [
-      { key: '构件名称',  value: g.componentName,  highlight: true  },
-      { key: '构件类型',  value: g.componentType,  highlight: false },
-      { key: '规格',      value: g.specification, highlight: false },
-      { key: '材质',      value: g.material,      highlight: false },
-      { key: '单位',      value: g.unit,          highlight: false },
-      { key: '总数',      value: g.totalAmount,  highlight: true  },
+      { key: '构件名称', value: g.componentName ?? '—', highlight: true },
+      { key: '构件类型', value: g.componentType ?? '—', highlight: false },
+      { key: '规格', value: g.specification ?? '—', highlight: false },
+      { key: '材质', value: g.material ?? '—', highlight: false },
+      { key: '单位', value: g.unit ?? '—', highlight: false },
     ]
   }
   const p = activeNode.value.properties ?? {}
   const entries = [
-    { key: '名称',        value: activeNode.value.name,       highlight: true  },
-    { key: '规格型号',    value: p['spec'] ?? p['规格型号'] ?? '—', highlight: false },
-    { key: '计量单位',    value: activeNode.value.unit ?? '—',   highlight: false },
-    { key: '工程量',      value: activeNode.value.quantity ?? '—', highlight: true  },
-    { key: '计算式',      value: p['formula'] ?? p['计算式'] ?? '—', highlight: false },
-    { key: '所属系统',    value: p['system'] ?? p['所属系统'] ?? '—', highlight: false },
-    { key: '材质',        value: p['material'] ?? p['材质'] ?? '—',  highlight: false },
-    { key: '图层',        value: p['layer'] ?? p['图层'] ?? '—',     highlight: false },
+    { key: '名称', value: activeNode.value.name, highlight: true },
+    { key: '规格型号', value: p['spec'] ?? p['规格型号'] ?? '—', highlight: false },
+    { key: '计量单位', value: activeNode.value.unit ?? '—', highlight: false },
+    { key: '工程量', value: activeNode.value.quantity ?? '—', highlight: true },
+    { key: '计算式', value: p['formula'] ?? p['计算式'] ?? '—', highlight: false },
+    { key: '所属系统', value: p['system'] ?? p['所属系统'] ?? '—', highlight: false },
+    { key: '材质', value: p['material'] ?? p['材质'] ?? '—', highlight: false },
+    { key: '图层', value: p['layer'] ?? p['图层'] ?? '—', highlight: false },
   ]
   return entries.filter((e) => e.value !== '—')
 })
 
-function handleDetailClick(detail: ComponentDetailDto) {
-  console.log('--- 构件明细条目点击 ---')
-  console.log('detail.center:', detail.center)
-  console.log('detail.legend:', detail.legend)
-  console.log('detail.componentName:', detail.componentName)
-
-  if (!detail.center) {
-    console.warn('-> center 字段为空，无法绘制')
-    return
-  }
-
-  // 优先尝试解析两个坐标点（用于画线段）
-  const dual = parseDualCenter(detail.center)
-  if (dual) {
-    console.log(`-> 解析为双坐标，绘制线段: (${dual[0].x}, ${dual[0].y}) → (${dual[1].x}, ${dual[1].y})`)
-    clearAllLocationMarkers()
-    clearAllLines()
-    createLine({
-      points: [dual[0], dual[1]],
-      color: '#3761ff',
-      layerName: 'detail_line',
-    })
-    console.log('-> 线段绘制完成')
-    zoomToTwoPoints(dual[0], dual[1])
-    emit('detail-select', detail)
-    return
-  }
-
-  // 回退：解析单个坐标点，绘制 × 标记
-  const single = parseSingleCenter(detail.center)
-  if (!single) {
-    console.warn('-> parseSingleCenter 解析失败，原始值:', detail.center)
-    return
-  }
-  const [x, y] = single
-  console.log(`-> 解析为单坐标，绘制标记: (${x}, ${y})`)
+/**
+ * 将所有分组下的所有 details 坐标标注到画布。
+ * 双坐标（两点线段）用 createLine 绘制，单坐标用 createLocationMarker 标注。
+ * 全部标注完成后自动框选所有坐标。
+ */
+function markAllDetailsOnCanvas(groups: ComponentDetailGroupResponse[]) {
   clearAllLocationMarkers()
   clearAllLines()
-  createLocationMarker({
-    x,
-    y,
-    label: detail.legend ?? detail.componentName ?? '',
-    color: '#3761ff',
-  })
-  console.log('-> 标记绘制完成')
-  zoomToSinglePoint(x, y)
-  emit('detail-select', detail)
+
+  const allPoints: { x: number; y: number }[] = []
+
+  for (const group of groups) {
+    for (const detail of group.details ?? []) {
+      if (!detail.center) continue
+
+      const dual = parseDualCenter(detail.center)
+      if (dual) {
+        createLine({
+          points: [dual[0], dual[1]],
+          color: '#3761ff',
+          layerName: 'detail_line',
+        })
+        allPoints.push(dual[0], dual[1])
+      }
+      else {
+        const single = parseSingleCenter(detail.center)
+        if (!single) continue
+        const [x, y] = single
+        createLocationMarker({
+          x,
+          y,
+          label: detail.legend ?? detail.componentName ?? '',
+          color: '#3761ff',
+        })
+        allPoints.push({ x, y })
+      }
+    }
+  }
+
+  if (allPoints.length > 0) {
+    zoomToAllMarkers(allPoints)
+  }
 }
 
-function zoomToSinglePoint(x: number, y: number) {
+/** 框选所有标注点，自动计算包围盒 */
+function zoomToAllMarkers(points: { x: number; y: number }[]) {
+  if (points.length === 0) return
   try {
     const view = AcApDocManager.instance.curView
-    if (!view) {
-      console.warn('-> zoomToSinglePoint: curView 不可用')
-      return
-    }
-    const pad = 200
+    if (!view) return
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    const pad = 300
     const box = new AcGeBox2d()
-    box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
+    box.set({ x: Math.min(...xs) - pad, y: Math.min(...ys) - pad }, { x: Math.max(...xs) + pad, y: Math.max(...ys) + pad })
     view.zoomTo(box, 1)
-    console.log(`-> 缩放完成，单点 (${x}, ${y})，pad=${pad}`)
+    console.log(`-> 框选全部标注点完成，共 ${points.length} 个坐标`)
   }
   catch (e) {
-    console.warn('-> zoomToSinglePoint 失败:', e)
-  }
-}
-
-function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: number }) {
-  try {
-    const view = AcApDocManager.instance.curView
-    if (!view) {
-      console.warn('-> zoomToTwoPoints: curView 不可用')
-      return
-    }
-    const minX = Math.min(p1.x, p2.x)
-    const minY = Math.min(p1.y, p2.y)
-    const maxX = Math.max(p1.x, p2.x)
-    const maxY = Math.max(p1.y, p2.y)
-    const box = new AcGeBox2d()
-    box.set({ x: minX, y: minY }, { x: maxX, y: maxY })
-    view.zoomTo(box, 1)
-    console.log(`-> 缩放完成，线段 [(${p1.x}, ${p1.y}) → (${p2.x}, ${p2.y})]`)
-  }
-  catch (e) {
-    console.warn('-> zoomToTwoPoints 失败:', e)
+    console.warn('-> zoomToAllMarkers 失败:', e)
   }
 }
 
@@ -1111,147 +1113,108 @@ function onSearchInput() {
   font-size: 12px;
 }
 
-/* 构件明细分组 */
-.detail-group {
+/* ── 分组 Tab ────────────────────────────────────────────────────────────── */
+.group-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 0;
   border-bottom: 1px solid #f0f0f0;
-  padding: 8px 0;
+  flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
-.detail-group:last-child {
-  border-bottom: none;
-}
-
-.detail-group-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 12px 6px;
-  background: #f7f9ff;
-}
-
-.group-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: #333;
-}
-
-.group-total {
+.group-tab {
+  padding: 4px 10px;
+  border: 1px solid #e0e6f0;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #666;
   font-size: 12px;
-  color: #3761ff;
-  font-weight: 600;
-}
-
-.detail-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.detail-table tbody tr {
-  border-bottom: 1px solid #f7f7f7;
-}
-
-.detail-table tbody tr:last-child {
-  border-bottom: none;
-}
-
-.detail-table tbody tr.detail-row {
   cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
 }
 
-.detail-table tbody tr.detail-row:hover {
-  background: #f0f5ff;
-}
-
-.detail-table td {
-  padding: 5px 12px;
-  vertical-align: middle;
-}
-
-.detail-id {
-  width: 56px;
-  color: #888;
-  font-size: 11px;
-  text-align: center;
-}
-
-.detail-info {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.detail-name {
-  color: #333;
-  font-size: 12px;
-}
-
-.detail-model {
-  color: #999;
-  font-size: 11px;
-}
-
-.detail-amount {
-  width: 40px;
-  text-align: right;
-  font-weight: 600;
+.group-tab:hover {
+  background: #eef1fb;
+  border-color: #c3d4ff;
   color: #3761ff;
-  font-size: 12px;
 }
 
-/* ── 构件属性表格 ────────────────────────────────────────────────────────── */
-.props-table-wrap {
+.group-tab.is-active {
+  background: #3761ff;
+  border-color: #3761ff;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ── 构件属性双列表格（左侧属性名，右侧属性值） ──────────────────────── */
+.props-table-wrap-inner {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
-  position: relative;
 }
 
-.props-table {
+.props-two-col-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
   table-layout: fixed;
 }
 
-.props-table tbody tr {
+.props-two-col-table thead th {
+  position: sticky;
+  top: 0;
+  background: #fafafa;
+  font-size: 12px;
+  font-weight: 600;
+  color: #888;
+  padding: 6px 12px;
+  text-align: left;
+  border-bottom: 1px solid #f0f0f0;
+  z-index: 1;
+  letter-spacing: 0.2px;
+}
+
+.col-key   { width: 38%; }
+.col-val   { width: 62%; }
+
+.props-two-col-table tbody tr {
   border-bottom: 1px solid #f7f7f7;
   transition: background 0.15s;
 }
 
-.props-table tbody tr:hover {
+.props-two-col-table tbody tr:hover {
   background: #f7f9ff;
 }
 
-.props-table tbody tr.prop-row--highlight {
+.props-two-col-table tbody tr.prop-row--sum {
   background: #f0f5ff;
 }
 
-.props-table tbody td {
-  padding: 9px 12px;
-  vertical-align: middle;
-}
-
-.prop-key {
-  width: 80px;
+.prop-key-cell {
+  padding: 8px 12px;
   font-size: 12px;
   font-weight: 600;
   color: #888;
   letter-spacing: 0.2px;
-  flex-shrink: 0;
+  vertical-align: middle;
 }
 
-.prop-val {
+.prop-val-cell {
+  padding: 8px 12px;
   font-size: 13px;
   color: #1a1a1a;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  vertical-align: middle;
 }
 
-.prop-row--highlight .prop-val {
+.prop-val--highlight {
   color: #3761ff;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 14px;
 }
 
 .props-empty {
@@ -1270,17 +1233,21 @@ function onSearchInput() {
   color: #d9d9d9;
 }
 
-.props-table-wrap::-webkit-scrollbar {
+.props-table-wrap::-webkit-scrollbar,
+.props-table-wrap-inner::-webkit-scrollbar {
   width: 4px;
 }
-.props-table-wrap::-webkit-scrollbar-track {
+.props-table-wrap::-webkit-scrollbar-track,
+.props-table-wrap-inner::-webkit-scrollbar-track {
   background: transparent;
 }
-.props-table-wrap::-webkit-scrollbar-thumb {
+.props-table-wrap::-webkit-scrollbar-thumb,
+.props-table-wrap-inner::-webkit-scrollbar-thumb {
   background: #d9d9d9;
   border-radius: 4px;
 }
-.props-table-wrap::-webkit-scrollbar-thumb:hover {
+.props-table-wrap::-webkit-scrollbar-thumb:hover,
+.props-table-wrap-inner::-webkit-scrollbar-thumb:hover {
   background: #b0b0b0;
 }
 </style>
