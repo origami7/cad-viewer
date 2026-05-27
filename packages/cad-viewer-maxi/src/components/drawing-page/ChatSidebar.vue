@@ -323,22 +323,6 @@
       <!-- 底部输入框 -->
       <div class="input-section">
         <div class="chat-input-wrapper">
-          <div v-if="inputFile" class="file-tag-pill-wrapper">
-            <div class="file-tag-pill">
-              <div class="file-tag-pill-left">
-                <svg class="file-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
-                  <polyline points="14,2 14,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span class="file-name">{{ inputFile.name }}</span>
-              </div>
-              <button class="file-tag-pill-close" @click="emit('remove-file')">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </button>
-            </div>
-          </div>
           <el-input
             :model-value="inputText"
             type="textarea"
@@ -349,10 +333,6 @@
             @update:model-value="emit('update:inputText', $event)"
           />
           <div class="input-actions">
-            <el-button type="default" class="upload-btn" @click="emit('upload')">
-              <el-icon><Paperclip /></el-icon>
-              上传图纸
-            </el-button>
             <el-button type="primary" class="send-btn" @click="emit('send')">
               <el-icon><Promotion /></el-icon>
               发送
@@ -379,7 +359,6 @@ import {
   CircleClose,
   Document,
   Loading,
-  Paperclip,
   Promotion,
 } from '@element-plus/icons-vue'
 
@@ -464,7 +443,6 @@ const props = defineProps<{
   steps: CalculationStep[]
   logs: SubTaskLog[]
   inputText: string
-  inputFile: File | null
   /** 正在生成工程量清单（按钮 loading 状态） */
   generatingBill: boolean
   /** 正在生成 BIM 模型（按钮 loading 状态） */
@@ -478,8 +456,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   'back': []
   'send': []
-  'upload': []
-  'remove-file': []
   'update:inputText': [value: string]
   'ai-fix': []
   'export-bill': []
@@ -1026,54 +1002,6 @@ const handleOpenBim = () => {
   flex-shrink: 0;
   box-sizing: border-box;
 }
-.file-tag-pill-wrapper { margin-bottom: 12px; }
-.file-tag-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 100%;
-  height: 36px;
-  padding: 0 12px 0 10px;
-  background-color: #f6f8fa;
-  border: 1px solid #e2e8f0;
-  border-radius: 9999px;
-}
-.file-tag-pill-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.file-icon {
-  color: #3761ff;
-  flex-shrink: 0;
-}
-.file-name {
-  font-size: 14px;
-  color: #1a1a1a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 200px;
-}
-.file-tag-pill-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: none;
-  background: transparent;
-  color: #999;
-  cursor: pointer;
-  border-radius: 50%;
-  transition: all 0.2s;
-  padding: 0;
-  margin-left: 8px;
-}
-.file-tag-pill-close:hover {
-  background-color: #f0f0f0;
-  color: #666;
-}
 .chat-input-wrapper {
   background-color: #ffffff;
   border-radius: 12px;
@@ -1101,19 +1029,6 @@ const handleOpenBim = () => {
   padding-top: 12px;
   border-top: 1px solid #f0f0f0;
 }
-.upload-btn {
-  color: #666;
-  border: none;
-  background: transparent;
-  padding: 8px 12px;
-  font-size: 14px;
-  transition: all 0.2s ease;
-}
-.upload-btn:hover {
-  color: #3761ff;
-  background: #f0f5ff;
-}
-.upload-btn:active { transform: translateY(0); }
 .send-btn {
   padding: 10px 24px;
   font-size: 15px;

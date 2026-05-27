@@ -6,15 +6,12 @@
       :steps="steps"
       :logs="logs"
       :input-text="inputText"
-      :input-file="inputFile"
       :generating-bill="generatingBill"
       :generating-bim="generatingBim"
       :bim-url="currentBimUrl"
       :placeholder="hasCompletedTask ? '输入查询内容，我会根据项目数据回答...' : '请输入你的工程算量需求...'"
       @back="handleBack"
       @send="handleSend"
-      @upload="handleUploadClick"
-      @remove-file="handleRemoveFile"
       @update:input-text="inputText = $event"
       @export-bill="handleExportBill"
       @export-bim="handleExportBim"
@@ -40,14 +37,6 @@
         :mode="selectedMode"
         @create="onViewerCreate"
         base-url="https://cdn.jsdelivr.net/gh/mlightcad/cad-data@main/"
-      />
-      <!-- 隐藏的文件上传 input -->
-      <input
-        ref="fileInputRef"
-        type="file"
-        accept=".dwg,.dxf,.pdf"
-        style="display: none"
-        @change="handleFileChange"
       />
       <!-- 调试标注按钮 -->
       <div class="debug-annotation-bar">
@@ -150,8 +139,6 @@ const emit = defineEmits<{
 // State
 const selectedMode = ref<AcEdOpenMode>(AcEdOpenMode.Write)
 const sidebarCollapsed = ref(false)
-const inputFile = ref<File | null>(null)
-const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const inputText = ref('')
 
@@ -946,25 +933,6 @@ function renderPicFrameBBoxes(canvasList_: import('../api/project').CanvasDto[])
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-// File handling
-const handleUploadClick = () => {
-  fileInputRef.value?.click()
-}
-
-const handleFileChange = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  if (target.files && target.files.length > 0) {
-    inputFile.value = target.files[0]
-  }
-}
-
-const handleRemoveFile = () => {
-  inputFile.value = null
-  if (fileInputRef.value) {
-    fileInputRef.value.value = ''
-  }
-}
-
 function handleSend() {
   if (!inputText.value.trim()) {
     if (hasCompletedTask.value) {
@@ -978,7 +946,6 @@ function handleSend() {
   // 推入用户消息
   messages.value.push({
     role: 'user',
-    fileName: inputFile.value?.name,
     text: inputText.value,
   })
 
@@ -1002,11 +969,7 @@ function handleSend() {
 
   // Clear input
   inputText.value = ''
-  inputFile.value = null
   emit('update:inputText', '')
-  if (fileInputRef.value) {
-    fileInputRef.value.value = ''
-  }
 }
 
 const handleBack = () => {
