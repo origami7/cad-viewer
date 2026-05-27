@@ -347,7 +347,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import {
   ArrowRight,
   Back,
@@ -588,41 +588,12 @@ watch(
 
 // ─── 拖拽调整宽度 ───────────────────────────────────────────────────────────
 
-const MIN_WIDTH = 300
-const MAX_WIDTH = 800
-const INIT_WIDTH = 380
+import { useSidebarResize } from '@/composables/drawing-page'
 
-const sidebarWidth = ref(INIT_WIDTH)
-const isDragging = ref(false)
-
-let startX = 0
-let startWidth = 0
-
-function onResizeStart(e: MouseEvent) {
-  isDragging.value = true
-  startX = e.clientX
-  startWidth = sidebarWidth.value
-
-  document.addEventListener('mousemove', onResizeMove)
-  document.addEventListener('mouseup', onResizeEnd)
-}
-
-function onResizeMove(e: MouseEvent) {
-  const delta = e.clientX - startX
-  const newWidth = startWidth + delta
-  sidebarWidth.value = Math.min(Math.max(newWidth, MIN_WIDTH), MAX_WIDTH)
-}
-
-function onResizeEnd() {
-  isDragging.value = false
-  document.removeEventListener('mousemove', onResizeMove)
-  document.removeEventListener('mouseup', onResizeEnd)
-}
-
-/** 防御性清理：防止拖拽中组件被卸载导致事件泄漏 */
-onUnmounted(() => {
-  document.removeEventListener('mousemove', onResizeMove)
-  document.removeEventListener('mouseup', onResizeEnd)
+const { width: sidebarWidth, isDragging, startResize: onResizeStart } = useSidebarResize({
+  initial: 380,
+  min: 300,
+  max: 800,
 })
 
 /** 点击 BIM 卡片触发 BIM 查看器弹窗 */
