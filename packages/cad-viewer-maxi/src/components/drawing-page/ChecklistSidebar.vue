@@ -46,7 +46,24 @@
           </div>
 
           <div class="bill-table-wrap">
-            <table class="bill-table">
+            <!-- 骨架屏加载动画 -->
+            <div v-if="detailLoading" class="bill-skeleton">
+              <div v-for="i in 8" :key="i" class="skeleton-row">
+                <div class="skeleton-cell skeleton-cell--expand"></div>
+                <div class="skeleton-cell skeleton-cell--name">
+                  <div class="skeleton-line" :style="{ width: `${50 + (i * 7) % 40}%` }"></div>
+                </div>
+                <div class="skeleton-cell skeleton-cell--quantity">
+                  <div class="skeleton-line skeleton-line--short"></div>
+                </div>
+                <div class="skeleton-cell skeleton-cell--unit">
+                  <div class="skeleton-line skeleton-line--short"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 实际表格 -->
+            <table v-else class="bill-table">
               <thead>
                 <tr>
                   <th class="col-expand"></th>
@@ -247,6 +264,29 @@ const props = defineProps<{
   /** 工程量清单树形数据 */
   treeData: BillNode[]
 }>()
+
+// ─── 默认全部展开 ─────────────────────────────────────────────────────────────
+
+/**
+ * 监听 treeData，当数据首次加载时自动展开所有非叶子节点，
+ * 保证工程量清单一进入就呈现完全展开的状态。
+ */
+watch(
+  () => props.treeData,
+  (nodes) => {
+    if (!nodes.length) return
+    const expandAllNodes = (list: BillNode[]) => {
+      for (const n of list) {
+        if (!n.isLeaf) {
+          expandedIdsSet.add(n.id)
+          if (n.children?.length) expandAllNodes(n.children)
+        }
+      }
+    }
+    expandAllNodes(nodes)
+  },
+  { immediate: true },
+)
 
 const emit = defineEmits<{
   /** 折叠状态双向绑定 */
@@ -1023,6 +1063,74 @@ function onSearchInput() {
 }
 .bill-table-wrap::-webkit-scrollbar-thumb:hover {
   background: #b0b0b0;
+}
+
+/* ── 骨架屏加载动画 ────────────────────────────────────────────────────── */
+.bill-skeleton {
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.skeleton-cell {
+  display: flex;
+  align-items: center;
+}
+
+.skeleton-cell--expand {
+  width: 28px;
+  flex-shrink: 0;
+  padding-right: 0;
+  justify-content: center;
+}
+
+.skeleton-cell--name {
+  flex: 1;
+  padding-right: 4px;
+}
+
+.skeleton-cell--quantity {
+  width: 72px;
+  text-align: right;
+  padding-right: 4px;
+  flex-shrink: 0;
+  justify-content: flex-end;
+}
+
+.skeleton-cell--unit {
+  width: 52px;
+  text-align: center;
+  flex-shrink: 0;
+  justify-content: center;
+}
+
+.skeleton-line {
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    #f0f2f5 25%,
+    #e6e8eb 37%,
+    #f0f2f5 63%
+  );
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+
+.skeleton-line--short {
+  width: 36px;
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 .panel-loading {
