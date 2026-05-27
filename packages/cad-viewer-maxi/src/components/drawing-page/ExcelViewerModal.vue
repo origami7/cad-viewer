@@ -77,7 +77,7 @@ interface IUniSheet {
   cellData: Record<number, Record<number, IUniCellData>>
   rowData?: Record<number, { h: number }>
   columnData?: Record<number, { w: number }>
-  mergeData?: Array<{ r: number; c: number; r2: number; c2: number }>
+  mergeData?: Array<{ startRow: number; endRow: number; startColumn: number; endColumn: number }>
 }
 
 interface IUniCellData {
@@ -210,6 +210,15 @@ function excelValueToUni(val: any): { v: IUniCellData['v']; f?: string } | null 
   return { v: String(val) }
 }
 
+// Convert column letter(s) to 0-based index, e.g. "A"→0, "B"→1, "Z"→25, "AA"→26
+function colLetterToIndex(s: string): number {
+  let idx = 0
+  for (let i = 0; i < s.length; i++) {
+    idx = idx * 26 + (s.charCodeAt(i) - 64)
+  }
+  return idx - 1
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function worksheetToUniSheet(ws: Worksheet, sheetIndex: number): IUniSheet {
   const cellData: IUniSheet['cellData'] = {}
@@ -217,16 +226,23 @@ function worksheetToUniSheet(ws: Worksheet, sheetIndex: number): IUniSheet {
   const columnData: IUniSheet['columnData'] = {}
   const mergeData: IUniSheet['mergeData'] = []
 
+  // ExcelJS ws.model.merges is a string[] like ["A1:B2", "C3:D5"]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const merges = (ws.model as any)?.merges as Array<{ start: { row: number; col: number }; end: { row: number; col: number } }> | undefined
+  const merges = (ws.model as any)?.merges as string[] | undefined
   if (merges) {
-    for (const merge of merges) {
-      if (!merge.start || !merge.end) continue
+    for (const ref of merges) {
+      const [start, end] = ref.split(':')
+      if (!start || !end) continue
+      const startColLetter = start.match(/[A-Za-z]+/)?.[0] ?? ''
+      const startRowNum = parseInt(start.match(/\d+/)?.[0] ?? '0', 10)
+      const endColLetter = end.match(/[A-Za-z]+/)?.[0] ?? ''
+      const endRowNum = parseInt(end.match(/\d+/)?.[0] ?? '0', 10)
+
       mergeData.push({
-        r: merge.start.row - 1,
-        c: merge.start.col - 1,
-        r2: merge.end.row - 1,
-        c2: merge.end.col - 1,
+        startRow: startRowNum - 1,
+        endRow: endRowNum - 1,
+        startColumn: colLetterToIndex(startColLetter),
+        endColumn: colLetterToIndex(endColLetter),
       })
     }
   }
@@ -234,7 +250,7 @@ function worksheetToUniSheet(ws: Worksheet, sheetIndex: number): IUniSheet {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ws.eachRow((row: any, rowNumber: number) => {
     const r = rowNumber - 1
-    if (row.height) rowData[r] = { h: row.height }
+    if (row.height) rowData[r] = { h: Math.round(row.height * 1.33) }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     row.eachCell((cell: any, colNumber: number) => {
@@ -255,7 +271,7 @@ function worksheetToUniSheet(ws: Worksheet, sheetIndex: number): IUniSheet {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ws.eachColumnKey((col: Column, colNumber: number) => {
-    if (col.width) columnData[colNumber - 1] = { w: col.width }
+    if (col.width) columnData[colNumber - 1] = { w: Math.round(col.width * 8.5) }
   })
 
   const sheetId = `sheet-${sheetIndex}`
@@ -316,7 +332,7 @@ async function loadExcel() {
       sheetCount: sheetOrder.length,
     })
 
-    // Initialize Univer (once per mount)
+    // Initialize Univer (once per mount); on reload, dispose the existing workbook first
     if (!univerInstance && !univerAPIInstance) {
       const { univer, univerAPI } = createUniver({
         locale: LocaleType.ZH_CN,
@@ -331,6 +347,11 @@ async function loadExcel() {
       })
       univerInstance = univer
       univerAPIInstance = univerAPI
+    }
+    else {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const currentWB = (univerAPIInstance as any).getCurrentUniverSheet?.()
+      if (currentWB) currentWB.dispose()
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
