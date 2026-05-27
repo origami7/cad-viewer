@@ -206,3 +206,32 @@ export async function getConversationDetail(
   if (result.code !== 200 || !result.data) throw new Error(result.msg || '获取对话详情失败')
   return result.data
 }
+
+// ─── 追加消息记录（流式问答结束后入库）───────────────────────────────────────
+
+export interface AddMessageParams {
+  projectId: number
+  question: string
+  answer: string
+  buzTaskId?: string
+  sources?: string
+}
+
+export interface AddMessageResponse {
+  recordId: number
+}
+
+export async function addMessage(params: AddMessageParams): Promise<void> {
+  const response = await fetch(`${BASE_URL}/chatProject/addMessage`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(params),
+  })
+
+  if (!response.ok) throw new Error(`网络错误: ${response.status}`)
+  const result: ApiResponse<AddMessageResponse> = await response.json()
+  if (result.code !== 200) throw new Error(result.msg || '追加消息失败')
+}

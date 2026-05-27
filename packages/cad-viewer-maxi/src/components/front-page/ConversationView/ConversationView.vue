@@ -6,20 +6,10 @@
           <MessageBubble
             :role="msg.role"
             :content="msg.content"
-            :is-loading="false"
+            :is-loading="msg.content === '' && msg.role === 'assistant' && sending"
           />
         </div>
       </TransitionGroup>
-
-      <!-- AI 等待中：打字指示器 -->
-      <div v-if="sending && messages.length > 0 && messages[messages.length - 1].role === 'user'" class="message-row">
-        <MessageBubble role="assistant" content="" :is-loading="true" />
-      </div>
-
-      <!-- 首次消息等待中 -->
-      <div v-if="sending && messages.length === 0" class="message-row">
-        <MessageBubble role="assistant" content="" :is-loading="true" />
-      </div>
 
       <!-- Scroll to bottom button -->
       <Transition name="fade">
@@ -67,6 +57,20 @@ watch(
     }
     else {
       showScrollBtn.value = true
+    }
+  },
+)
+
+// 流式更新时，监听最后一条消息内容变化，触发自动滚动
+watch(
+  () => props.messages.at(-1)?.content,
+  () => {
+    if (!props.sending) return
+    const el = scrollRoot.value
+    if (!el) return
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    if (distFromBottom > 80) {
+      scrollToBottom('smooth')
     }
   },
 )

@@ -63,6 +63,9 @@ export default defineConfig(({ command, mode }) => {
     server: {
       host: '0.0.0.0',
       port: 5173,
+      hmr: {
+        host: '192.168.3.2', // 强制指定 HMR 的客户端连接 IP 为你开发机的局域网 IP
+      },
       proxy: {
         '/api': {
           // target: 'http://127.0.0.1:8120',
@@ -79,6 +82,10 @@ export default defineConfig(({ command, mode }) => {
           target: 'http://127.0.0.1:8008',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/ifc-api/, ''),
+        },
+        '/qastreamapi': {
+          target: 'http://58.211.165.130:18888',
+          changeOrigin: true,
         },
       },
     },

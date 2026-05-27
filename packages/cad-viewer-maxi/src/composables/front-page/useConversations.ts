@@ -1,6 +1,7 @@
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
+import { fetchEventSource } from '@microsoft/fetch-event-source'
 import {
-  askQuestion,
+  addMessage,
   createConversation,
   deleteConversation,
   getConversationDetail,
@@ -8,14 +9,8 @@ import {
   type ChatProjectRecord,
   type UserRecord,
 } from '@/api/chatproject'
+import { authToken } from '@/store'
 import type { Message } from '@/types/conversation'
-
-const MAX_POLL_ROUNDS = 60
-const POLL_INTERVAL_MS = 3000
-
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
 
 function parseRecordToMessage(record: UserRecord): Message {
   return {
@@ -74,95 +69,119 @@ export function useConversations() {
   }
 
   /**
-   * 发送用户消息（create → ask → get 轮询三步走）
+   * 发送用户消息，建立 SSE 流式连接实时接收 AI 回复
    *
-   * - 无 activeConversationId：新建对话项目 → 提交问题 → 轮询等待 AI 回复
-   * - 有 activeConversationId：直接追加问题 → 轮询等待 AI 回复
+   * - 无 activeConversationId：新建对话项目 → 提交问题 → SSE 流式接收
+   * - 有 activeConversationId：直接追加问题 → SSE 流式接收
    */
   async function sendMessage(question: string): Promise<void> {
     sending.value = true
-    let pendingId: string | null = null
+    let userMsgId: string | null = null
+    let aiMsgId: string | null = null
+    let convId: number | null = null
 
+    // 立即追加用户消息和空占位 AI 消息
+    if (!activeConversationId.value) {
+      // create — 创建对话项目
+      const conv = await createConversation(question.slice(0, 20))
+      activeConversationId.value = conv.projectId
+      convId = conv.projectId
+      activeMessages.value = []
+    }
+    else {
+      convId = activeConversationId.value
+    }
+
+    userMsgId = `user-${Date.now()}`
+    aiMsgId = `ai-streaming-${Date.now()}`
+    activeMessages.value.push({
+      id: userMsgId,
+      role: 'user',
+      content: question,
+      createdAt: new Date(),
+    })
+
+    const aiMessage = reactive<Message>({
+      id: aiMsgId,
+      role: 'assistant',
+      content: '',
+      createdAt: new Date(),
+    })
+    activeMessages.value.push(aiMessage)
+
+    // 建立 SSE 流式连接
     try {
-      if (!activeConversationId.value) {
-        // 步骤 1：create — 创建对话项目（仅创建项目，不触发任务）
-        const conv = await createConversation(question.slice(0, 20))
-        activeConversationId.value = conv.projectId
-        activeMessages.value = []
-
-        // 步骤 2：ask — 提交问题，后端写入 UserRecord，返回 buzTaskId
-        const { buzTaskId } = await askQuestion(conv.projectId, question)
-
-        // 步骤 3：get — 轮询，直到 buzTaskId 对应的记录出现且 answer 有值
-        pendingId = `pending-${buzTaskId}`
-        activeMessages.value.push({
-          id: pendingId,
-          role: 'user',
-          content: question,
-          createdAt: new Date(),
-        })
-        await pollForAnswer(conv.projectId, buzTaskId)
-      }
-      else {
-        const { buzTaskId } = await askQuestion(activeConversationId.value, question)
-        pendingId = `pending-${buzTaskId}`
-        activeMessages.value.push({
-          id: pendingId,
-          role: 'user',
-          content: question,
-          createdAt: new Date(),
-        })
-        await pollForAnswer(activeConversationId.value, buzTaskId)
-      }
+      await streamAnswer(convId!, aiMessage, question)
+      // 流结束，追加消息记录到数据库
+      await addMessage({
+        projectId: convId!,
+        question,
+        answer: aiMessage.content,
+      })
     }
     catch (err) {
-      // ask 或轮询出错，移除 pending 消息避免残留
-      if (pendingId) {
-        activeMessages.value = activeMessages.value.filter((m) => m.id !== pendingId)
+      // 流式出错，清理占位消息避免残留
+      if (aiMsgId) {
+        activeMessages.value = activeMessages.value.filter((m) => m.id !== aiMsgId)
       }
       sending.value = false
       throw err
     }
+
+    sending.value = false
   }
 
   /**
-   * 轮询 getConversationDetail，直到找到指定 buzTaskId 的记录且 answer 有值
+   * 通过 SSE 流式接收 AI 回复
+   * 后端格式：event: message\ndata: {"type": "answer", "text": "...", ...}\n\n
    */
-  async function pollForAnswer(convId: number, buzTaskId: string): Promise<void> {
-    for (let i = 0; i < MAX_POLL_ROUNDS; i++) {
-      await delay(POLL_INTERVAL_MS)
+  function streamAnswer(convId: number, aiMessage: Message, question: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const ctrl = new AbortController()
 
-      let detail
-      try {
-        detail = await getConversationDetail({ id: convId, pageSize: 50 })
+      const token = authToken.value || localStorage.getItem('auth_token')
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
       }
-      catch {
-        continue
-      }
+      if (token) headers.mtoken = token
 
-      const record = detail.userRecords.records.find((r) => r.buzTaskId === buzTaskId)
+      fetchEventSource('/qastreamapi/qa_ask', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          user_question: question,
+          project_id: convId,
+          user_id: 'test_user_001',
+          top_k: 5,
+        }),
+        signal: ctrl.signal,
 
-      if (record?.answer) {
-        // AI 回复到达，替换 pending-user 消息
-        activeMessages.value = parseRecordsToMessages(detail.userRecords.records)
-        return
-      }
+        async onmessage(ev) {
+          if (!ev.data) return
+          try {
+            const data = JSON.parse(ev.data)
+            if (data.type === 'answer') {
+              // 追加到占位消息，Vue 响应式自动触发视图更新（打字机效果）
+              aiMessage.content += data.text ?? ''
+            }
+            else if (data.type === 'done') {
+              // 不调用 ctrl.abort()，让它自然触发 onclose → resolve()
+            }
+          }
+          catch {
+            // ignore parse errors
+          }
+        },
 
-      // 仍无 answer 但有新记录（可能是其他轮询），同步消息状态防止 UI 空白
-      if (detail.userRecords.records.length > 0) {
-        const msgs = parseRecordsToMessages(detail.userRecords.records)
-        if (msgs.length > activeMessages.value.length) {
-          activeMessages.value = msgs
-        }
-      }
-    }
+        onerror(err) {
+          reject(err)
+          ctrl.abort()
+        },
 
-    // 轮询耗尽，追加超时提示
-    activeMessages.value.push({
-      id: `err-${Date.now()}`,
-      role: 'assistant',
-      content: 'AI 回复生成中，请稍后刷新对话查看。',
-      createdAt: new Date(),
+        onclose() {
+          resolve()
+        },
+      })
     })
   }
 
