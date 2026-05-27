@@ -496,8 +496,12 @@ function selectNode(node: BillNode) {
   console.log('2. 是否是叶子节点 (isLeaf):', node.isLeaf)
 
   if (!node.isLeaf) {
+    clearAllLocationMarkers()
+    clearAllLines()
+    activeId.value = null
+    activeNode.value = null
+    detailGroups.value = []
     toggleNode(node.id)
-    console.warn('-> 拦截 A：这是一个父节点，只做折叠/展开，不发起请求。')
     return
   }
 
