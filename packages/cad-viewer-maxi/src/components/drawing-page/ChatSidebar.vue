@@ -324,6 +324,14 @@
             <el-icon v-if="!generatingBim"><ArrowRight /></el-icon>
             <el-icon v-else class="is-loading"><Loading /></el-icon>
           </button>
+          <button
+            class="capsule-btn capsule-btn--ifc"
+            :disabled="!allStepsCompleted"
+            @click="emit('open-ifc-viewer')"
+          >
+            <span>三维模型查看</span>
+            <el-icon><ArrowRight /></el-icon>
+          </button>
         </div>
         <div class="chat-input-wrapper">
           <el-input
@@ -452,6 +460,8 @@ const props = defineProps<{
   bimUrl?: string | null
   /** 输入框 placeholder 文案 */
   placeholder?: string
+  /** 当前项目 ID */
+  projectId: number
 }>()
 
 const emit = defineEmits<{
@@ -467,6 +477,8 @@ const emit = defineEmits<{
   'open-excel': [url: string, title?: string]
   /** 打开 BIM 查看器弹窗 */
   'open-bim': [payload: { projectId: number | null; ifcUrl: string | null }]
+  /** 打开楼层三维查看弹窗 */
+  'open-ifc-viewer': []
   /** 打开 text2sql 表格结果弹窗 */
   'open-table': [card: TableCardData]
 }>()
@@ -1113,6 +1125,17 @@ const handleOpenBim = () => {
   background: #f5f5f5;
   border-color: #e0e0e0;
   color: #aaa;
+}
+
+/* ── IFC 三维查看胶囊 ─────────────────────────────────────────────────── */
+.capsule-btn--ifc {
+  border-color: #d9f7bf;
+}
+
+.capsule-btn--ifc:hover:not(:disabled) {
+  background: #52c41a;
+  border-color: #52c41a;
+  box-shadow: 0 2px 8px rgba(82, 196, 26, 0.3);
 }
 
 /* ── 工程量清单卡片 ─────────────────────────────────────────────────────── */

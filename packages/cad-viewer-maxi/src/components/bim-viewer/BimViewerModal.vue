@@ -2,21 +2,24 @@
 import BimViewer from './BimViewer.vue'
 
 const props = defineProps<{
+  modelValue: boolean
   ifcUrl?: string | null
 }>()
 
 const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
   close: []
 }>()
 </script>
 
 <template>
   <el-dialog
-    :model-value="true"
+    :model-value="modelValue"
     title="BIM 模型查看"
     :fullscreen="true"
     :close-on-click-modal="false"
     class="bim-viewer-dialog"
+    @update:model-value="emit('update:modelValue', $event)"
     @close="emit('close')"
   >
     <BimViewer

@@ -9,6 +9,7 @@
       :generating-bill="generatingBill"
       :generating-bim="generatingBim"
       :bim-url="currentBimUrl"
+      :project-id="store.projectId ?? 0"
       :placeholder="hasCompletedTask ? '输入查询内容，我会根据项目数据回答...' : '请输入你的工程算量需求...'"
       @back="handleBack"
       @send="handleSend"
@@ -17,6 +18,7 @@
       @export-bim="handleExportBim"
       @open-excel="openExcelViewer"
       @open-bim="handleOpenBim"
+      @open-ifc-viewer="openIfcViewer"
       @open-table="openTableViewer"
       @task-complete="hasCompletedTask = true"
     />
@@ -24,7 +26,7 @@
     <!-- 中间：工程量清单侧边栏 -->
     <ChecklistSidebar
       v-model:collapsed="sidebarCollapsed"
-      :project-id="store.projectId"
+      :project-id="store.projectId ?? 0"
       :tree-data="billTree"
       :bill-loading="billLoading"
       @node-select="handleNodeSelect"
@@ -84,6 +86,14 @@
       :data="tableViewerData!"
       @close="closeTableViewer"
     />
+
+    <!-- IFC 楼层选择弹窗 -->
+    <IfcViewerModal
+      v-if="ifcViewerVisible"
+      v-model="ifcViewerVisible"
+      :project-id="store.projectId ?? 0"
+      @confirm="openIfcViewerWithFloor"
+    />
   </div>
 </template>
 
@@ -104,6 +114,7 @@ import ChecklistSidebar, {
 } from '../components/drawing-page/ChecklistSidebar.vue'
 import ExcelViewerModal from '../components/drawing-page/ExcelViewerModal.vue'
 import TableViewerModal from '../components/drawing-page/TableViewerModal.vue'
+import IfcViewerModal from '../components/bim-viewer/IfcViewerModal.vue'
 import type {
   CalculationStep,
   ChatMessage,
@@ -204,6 +215,19 @@ function openTableViewer(card: TableCardData) {
 function closeTableViewer() {
   tableViewerVisible.value = false
   tableViewerData.value = null
+}
+
+// ─── IFC 楼层选择 & BIM 三维查看弹窗状态 ───────────────────────────────────
+const ifcViewerVisible = ref(false)
+
+function openIfcViewer() {
+  ifcViewerVisible.value = true
+}
+
+function openIfcViewerWithFloor(floorRecord: import('../api/floor').FloorRecord) {
+  ifcViewerVisible.value = false
+  const url = `http://192.168.31.203:5714/?projectId=${store.projectId}&floorId=${floorRecord.id}`
+  window.open(url, '_blank')
 }
 
 // ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
