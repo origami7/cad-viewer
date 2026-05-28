@@ -114,7 +114,7 @@ export function useConversations() {
       await streamAnswer(convId!, aiMessage, question)
       // 流结束，追加消息记录到数据库
       await addMessage({
-        projectId: convId!,
+        chatProjectId: convId!,
         question,
         answer: aiMessage.content,
       })
