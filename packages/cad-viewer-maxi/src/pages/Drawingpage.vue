@@ -259,12 +259,6 @@ function openIfcViewerWithFloor(floorRecord: import('../api/floor').FloorRecord)
 const billTree = ref<BillNode[]>([])
 const componentData = ref<import('../api/project').ProjectComponentResponse | null>(null)
 
-/** 根据 ProjectDetail.mainBill / ProjectRecord.otherBill JSON 构造树 */
-function buildBillTree(billJson: string): BillNode[] {
-  const raw = JSON.parse(billJson)
-  return parseBillArray(raw)
-}
-
 /** 将 getComponent 接口返回的构件清单转换为 BillNode 树 */
 function buildBillTreeFromComponent(data: import('../api/project').ProjectComponentResponse): BillNode[] {
   if (!data.buildings || data.buildings.length === 0) return []
@@ -312,10 +306,13 @@ function buildBillTreeFromComponent(data: import('../api/project').ProjectCompon
         }
 
         for (const item of items ?? []) {
-          // componentName 为空时，用 specification + componentType 兜底
-          const displayName = item.componentName
-            ? item.componentName.replace(/^VALUE_/, '')
-            : (item.specification ? `${item.specification} ${item.componentType}` : item.componentType)
+          // 叶子节点展示名称：componentName + specification + material
+          const parts = [
+            item.componentName ? item.componentName.replace(/^VALUE_/, '') : '',
+            item.specification ?? '',
+            item.material ?? '',
+          ].filter(Boolean)
+          const displayName = parts.join(' ')
 
           const leafNode: BillNode = {
             id: `comp_${item.componentName}_${item.componentType}_${Math.random().toString(36).slice(2, 8)}`,
@@ -350,57 +347,6 @@ function buildBillTreeFromComponent(data: import('../api/project').ProjectCompon
 
     if (buildingNode.children!.length > 0) {
       roots.push(buildingNode)
-    }
-  }
-
-  return roots
-}
-
-/** 将后端返回的扁平数组转换为 BillNode 树 */
-function parseBillArray(arr: Record<string, unknown>[]): BillNode[] {
-  if (!Array.isArray(arr) || arr.length === 0) return []
-
-  const nodeMap = new Map<string, BillNode>()
-  const roots: BillNode[] = []
-
-  for (const item of arr) {
-    const id = String(item.id ?? item.code ?? '')
-    const children = item.children as unknown[]
-    const node: BillNode = {
-      id,
-      name: String(item.name ?? item.componentName ?? item.title ?? ''),
-      quantity: typeof item.quantity === 'number' ? item.quantity
-        : typeof item.qty === 'number' ? item.qty : undefined,
-      unit: String(item.unit ?? item.unitName ?? ''),
-      level: 0,
-      isLeaf: !children || children.length === 0,
-      elementId: String(item.elementId ?? item.componentId ?? ''),
-      coordinates: item.x != null && item.y != null
-        ? { x: Number(item.x), y: Number(item.y) }
-        : undefined,
-      properties: {
-        spec:      String(item.spec ?? item.specification ?? ''),
-        formula:   String(item.formula ?? item.calculation ?? ''),
-        system:    String(item.system ?? item.subProjectName ?? ''),
-        material:  String(item.material ?? ''),
-        layer:     String(item.layer ?? ''),
-      } as Record<string, string | number | boolean>,
-      children: [],
-    }
-    nodeMap.set(id, node)
-  }
-
-  for (const item of arr) {
-    const id = String(item.id ?? item.code ?? '')
-    const parentId = String(item.parentId ?? item.parentCode ?? '')
-    const node = nodeMap.get(id)
-    if (!node) continue
-    if (parentId && nodeMap.has(parentId)) {
-      nodeMap.get(parentId)!.children!.push(node)
-      node.level = (nodeMap.get(parentId)!.level ?? 0) + 1
-    }
-    else {
-      roots.push(node)
     }
   }
 
@@ -1339,19 +1285,10 @@ async function handleCanvasReady() {
 async function loadBillTree() {
   if (store.projectId === null) return
   try {
-    const detail = await getProjectDetails(store.projectId)
-    // mainBill / otherBill 中存储了工程量清单 JSON
-    const bills = [detail.mainBill, detail.otherBill]
-      .filter((b): b is string => Boolean(b))
-      .join('')
-
-    if (bills.trim()) {
-      billTree.value = buildBillTree(bills)
-      if (billTree.value.length > 0) {
-        ElMessage.success(`已加载 ${billTree.value.reduce(
-          (sum, n) => sum + countLeaves(n), 0
-        )} 条工程量清单`)
-      }
+    const result = await getComponent(store.projectId)
+    billTree.value = buildBillTreeFromComponent(result)
+    if (billTree.value.length > 0) {
+      ElMessage.success(`已加载 ${billTree.value.reduce((sum, n) => sum + countLeaves(n), 0)} 条工程量清单`)
     }
   }
   catch {
