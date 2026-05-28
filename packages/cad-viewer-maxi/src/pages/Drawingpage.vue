@@ -507,6 +507,7 @@ function applyStepUpdate(
   const idx = arr.findIndex((s) => s.id === stepId)
 
   const stepDef = STEP_DEFINITIONS.find((d) => d.id === stepId)
+  const existing = idx >= 0 ? arr[idx] : null
   const entry: CalculationStep = {
     id: stepId,
     name: stepDef?.name ?? stepId,
@@ -514,7 +515,11 @@ function applyStepUpdate(
     estimatedDuration: stepDef?.estimatedDuration ?? 20,
     percentage,
     status,
-    startTime: status === 'running' ? Date.now() : undefined,
+    // 只在步骤首次进入 running 时设置 startTime，后续轮询不覆盖
+    startTime:
+      status === 'running' && existing?.status !== 'running'
+        ? Date.now()
+        : existing?.startTime,
   }
 
   if (idx >= 0) {
