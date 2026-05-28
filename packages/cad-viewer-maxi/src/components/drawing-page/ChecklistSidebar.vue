@@ -154,7 +154,10 @@
             </div>
 
             <!-- 构件属性表（双列表格：左侧属性名，右侧属性值） -->
-            <div v-if="activeNode || detailGroups.length > 0" class="props-table-wrap-inner">
+            <div
+              v-if="activeNode || detailGroups.length > 0"
+              class="props-table-wrap-inner"
+            >
               <table class="props-two-col-table">
                 <thead>
                   <tr>
@@ -184,6 +187,41 @@
                   </template>
                 </tbody>
               </table>
+
+              <!-- 明细条目列表：点击可定位到 CAD 画布 -->
+              <template v-if="activeGroup && activeGroup.details && activeGroup.details.length > 0">
+                <div class="details-section-header">
+                  <span class="details-section-title">明细列表</span>
+                  <span class="details-section-count">{{ activeGroup.details.length }} 条</span>
+                </div>
+                <table class="details-table">
+                  <thead>
+                    <tr>
+                      <th class="col-detail-legend">图例</th>
+                      <th class="col-detail-amount">数量</th>
+                      <th class="col-detail-unit">单位</th>
+                      <th class="col-detail-location">位置</th>
+                      <th class="col-detail-height">高度</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="detail in activeGroup.details"
+                      :key="detail.id"
+                      :class="{ 'detail-row--active': activeDetailId === detail.id }"
+                      @click="selectDetail(detail)"
+                    >
+                      <td class="detail-cell-legend">
+                        <span class="detail-legend-tag">{{ detail.legend || '—' }}</span>
+                      </td>
+                      <td class="detail-cell-amount">{{ detail.amount }}</td>
+                      <td class="detail-cell-unit">{{ detail.unit || '—' }}</td>
+                      <td class="detail-cell-location">{{ detail.installationLocation || '—' }}</td>
+                      <td class="detail-cell-height">{{ detail.installationHeight || '—' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </template>
             </div>
 
             <!-- 无选中节点时展示空状态 -->
@@ -443,6 +481,8 @@ const detailLoading = ref(false)
 const detailError = ref<string | null>(null)
 /** 当前选中的分组 Tab 索引 */
 const activeGroupIndex = ref(0)
+/** 当前选中的明细行 ID */
+const activeDetailId = ref<string | null>(null)
 
 async function loadComponentDetail(node: BillNode) {
   console.log('3. 当前 projectId:', props.projectId)
@@ -495,6 +535,8 @@ function selectNode(node: BillNode) {
   console.log('1. 选中的节点名:', node.name)
   console.log('2. 是否是叶子节点 (isLeaf):', node.isLeaf)
 
+  activeDetailId.value = null
+
   if (!node.isLeaf) {
     clearAllLocationMarkers()
     clearAllLines()
@@ -512,12 +554,17 @@ function selectNode(node: BillNode) {
   emit('node-select', node)
 }
 
+function selectDetail(detail: ComponentDetailDto) {
+  activeDetailId.value = detail.id
+  emit('detail-select', detail)
+}
+
 // ─── 构件属性表 ──────────────────────────────────────────────────────────────
 
 /** 各分组的 Tab 标签列表 */
 const groupTabs = computed<{ label: string; group: ComponentDetailGroupResponse }[]>(() =>
   detailGroups.value.map((g) => {
-    const parts = [g.specification, g.material].filter(Boolean)
+    const parts = [g.buildName, g.specification, g.material].filter(Boolean)
     const label = parts.length > 0 ? parts.join(' / ') : g.componentName ?? '未命名'
     return { label, group: g }
   }),
@@ -542,6 +589,7 @@ const activeProps = computed<PropertyItem[]>(() => {
   const g = activeGroup.value
   if (g) {
     return [
+      { key: '楼栋名称', value: g.buildName ?? '—', highlight: false },
       { key: '构件名称', value: g.componentName ?? '—', highlight: true },
       { key: '构件类型', value: g.componentType ?? '—', highlight: false },
       { key: '规格', value: g.specification ?? '—', highlight: false },
@@ -1267,5 +1315,107 @@ function onSearchInput() {
 .props-table-wrap::-webkit-scrollbar-thumb:hover,
 .props-table-wrap-inner::-webkit-scrollbar-thumb:hover {
   background: #b0b0b0;
+}
+
+/* ── 明细列表 ─────────────────────────────────────────────────────────────── */
+.details-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 4px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.details-section-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #555;
+}
+
+.details-section-count {
+  font-size: 11px;
+  color: #999;
+}
+
+.details-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: fixed;
+}
+
+.details-table thead th {
+  position: sticky;
+  top: 0;
+  background: #fafafa;
+  font-size: 11px;
+  font-weight: 600;
+  color: #888;
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid #f0f0f0;
+  z-index: 1;
+  letter-spacing: 0.2px;
+}
+
+.col-detail-legend { width: 30%; }
+.col-detail-amount { width: 16%; text-align: right; }
+.col-detail-unit  { width: 14%; text-align: center; }
+.col-detail-location { width: 22%; }
+.col-detail-height { width: 18%; }
+
+.details-table tbody tr {
+  cursor: pointer;
+  border-bottom: 1px solid #f7f7f7;
+  transition: background 0.12s;
+}
+
+.details-table tbody tr:hover {
+  background: #f0f5ff;
+}
+
+.details-table tbody tr.detail-row--active {
+  background: #e8efff;
+}
+
+.details-table tbody tr.detail-row--active:hover {
+  background: #dde5ff;
+}
+
+.details-table tbody td {
+  padding: 7px 6px;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-legend-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  background: #e8f0ff;
+  border: 1px solid #c3d4ff;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #3761ff;
+  font-weight: 600;
+}
+
+.detail-cell-amount {
+  text-align: right;
+  font-weight: 600;
+  color: #3761ff;
+}
+
+.detail-cell-unit {
+  text-align: center;
+  color: #888;
+  font-size: 11px;
+}
+
+.detail-cell-location,
+.detail-cell-height {
+  color: #666;
+  font-size: 11px;
 }
 </style>

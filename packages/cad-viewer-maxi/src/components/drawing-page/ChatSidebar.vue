@@ -290,9 +290,31 @@
           </template>
 
           <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
-          <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard">
+          <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard && !msg.riskCard">
             <div class="message-bubble ai-bubble">
               {{ msg.text }}
+            </div>
+          </template>
+
+          <!-- ── AI 风险报告卡片 ──────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && msg.riskCard">
+            <div class="risk-card" @click="openRiskReport">
+              <div class="risk-card__icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="12" y1="9" x2="12" y2="13" stroke-linecap="round" stroke-linejoin="round"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="risk-card__body">
+                <div class="risk-card__title">{{ msg.riskCard.title }}</div>
+                <div v-if="msg.riskCard.subtitle" class="risk-card__subtitle">
+                  {{ msg.riskCard.subtitle }}
+                </div>
+              </div>
+              <div class="risk-card__arrow">
+                <el-icon><ArrowRight /></el-icon>
+              </div>
             </div>
           </template>
 
@@ -356,11 +378,18 @@
         @mousedown.prevent="onResizeStart"
       />
     </div>
+
+    <!-- 风险报告弹窗（Teleport 到 body） -->
+    <RiskReportModal
+      v-if="riskModalVisible"
+      :project-id="projectId"
+      @close="riskModalVisible = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue'
 import {
   ArrowRight,
   Back,
@@ -370,6 +399,7 @@ import {
   Loading,
   Promotion,
 } from '@element-plus/icons-vue'
+import RiskReportModal from './RiskReportModal.vue'
 
 // ─── Message types ───────────────────────────────────────────────────────────
 
@@ -386,6 +416,8 @@ export interface ChatMessage {
   bimCard?: BimCardData
   /** text2sql 查询结果卡片（role='ai' 时使用） */
   tableCard?: TableCardData
+  /** 风险报告卡片（role='ai' 时使用） */
+  riskCard?: RiskCardData
 }
 
 /** 工程量清单卡片数据 */
@@ -420,6 +452,14 @@ export interface TableCardData {
   rows: Record<string, unknown>[]
   /** 结果类型：1-报表，2-查询结果 */
   type: 1 | 2
+}
+
+/** 风险报告卡片数据 */
+export interface RiskCardData {
+  /** 卡片标题 */
+  title: string
+  /** 副标题 / 描述文本 */
+  subtitle?: string
 }
 
 // ─── Calculation Step types ───────────────────────────────────────────────────
@@ -686,9 +726,17 @@ const { width: sidebarWidth, isDragging, startResize: onResizeStart } = useSideb
   max: 800,
 })
 
+/** 风险报告弹窗显示状态 */
+const riskModalVisible = ref(false)
+
 /** 点击 BIM 卡片触发 BIM 查看器弹窗 */
 const handleOpenBim = () => {
   emit('open-bim', { projectId: null, ifcUrl: props.bimUrl ?? null })
+}
+
+/** 打开风险报告弹窗 */
+function openRiskReport() {
+  riskModalVisible.value = true
 }
 </script>
 

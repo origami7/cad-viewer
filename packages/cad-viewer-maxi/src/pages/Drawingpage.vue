@@ -20,6 +20,7 @@
       @open-bim="handleOpenBim"
       @open-ifc-viewer="openIfcViewer"
       @open-table="openTableViewer"
+      @ai-fix="openRiskReport"
       @task-complete="hasCompletedTask = true"
     />
 
@@ -94,6 +95,13 @@
       :project-id="store.projectId ?? 0"
       @confirm="openIfcViewerWithFloor"
     />
+
+    <!-- AI 识别修改提示 — 风险报告弹窗 -->
+    <RiskReportModal
+      v-if="riskModalVisible"
+      :project-id="store.projectId ?? 0"
+      @close="riskModalVisible = false"
+    />
   </div>
 </template>
 
@@ -115,6 +123,7 @@ import ChecklistSidebar, {
 import ExcelViewerModal from '../components/drawing-page/ExcelViewerModal.vue'
 import TableViewerModal from '../components/drawing-page/TableViewerModal.vue'
 import IfcViewerModal from '../components/bim-viewer/IfcViewerModal.vue'
+import RiskReportModal from '../components/drawing-page/RiskReportModal.vue'
 import type {
   CalculationStep,
   ChatMessage,
@@ -184,6 +193,7 @@ const tableViewerData = ref<{
   total: number
   type: 1 | 2
 } | null>(null)
+const riskModalVisible = ref(false)
 
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
 /** 首次计量任务是否已完成，完成后后续发送走 text2sql 对话流程 */
@@ -215,6 +225,10 @@ function openTableViewer(card: TableCardData) {
 function closeTableViewer() {
   tableViewerVisible.value = false
   tableViewerData.value = null
+}
+
+function openRiskReport() {
+  riskModalVisible.value = true
 }
 
 // ─── IFC 楼层选择 & BIM 三维查看弹窗状态 ───────────────────────────────────

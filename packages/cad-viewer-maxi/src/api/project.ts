@@ -293,11 +293,11 @@ export async function getComponent(projectId: number): Promise<ProjectComponentR
 
 export interface ComponentDetailDto {
   id: string
-  canvasId: number
+  canvasId: string
   componentName: string
   componentType: string
-  /** 分类：1=水系统, 2=其他 */
-  category: 1 | 2
+  /** 分类：1=平面图，2=系统图[图列]，3=设计说明，4=其他 */
+  category: 1 | 2 | 3 | 4
   specification: string
   model: string
   material: string
@@ -309,25 +309,27 @@ export interface ComponentDetailDto {
   componentCode: string
   center: string
   bbox: string
-  canvasName: string
-  buildingName: string
+  buildName: string
   floorName: string
 }
 
 export interface ComponentDetailGroupResponse {
+  buildName: string
   componentName: string
   componentType: string
   specification: string
   material: string
   unit: string
   totalAmount: number
-  details: ComponentDetailDto[]
+  details?: ComponentDetailDto[]
 }
 
 export interface ComponentDetailRequest {
   projectId: number
   /** 楼层名称，必选，精确匹配 */
   floorName: string
+  /** 楼栋名称，可选，精确匹配，如：`1#厂房` */
+  buildName?: string | null
   componentName?: string | null
   componentType?: string | null
   specification?: string | null

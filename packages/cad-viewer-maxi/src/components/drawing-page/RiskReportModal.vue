@@ -1,0 +1,330 @@
+<template>
+  <Teleport to="body">
+    <Transition name="risk-modal">
+      <div class="risk-modal-overlay" @click.self="emit('close')">
+        <div class="risk-modal-box">
+
+          <!-- ── Header ─────────────────────────────────────────────── -->
+          <div class="modal-header">
+            <div class="modal-title">AI风险项提示</div>
+            <div class="modal-actions">
+              <button class="modal-close-btn" @click="emit('close')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- ── Body ─────────────────────────────────────────────── -->
+          <div class="modal-body">
+
+            <!-- 顶部操作按钮 -->
+            <div class="action-bar">
+              <el-button type="default" @click="onIgnoreAll">全部忽略</el-button>
+              <el-button type="primary" @click="onConfirmAll">确认修改</el-button>
+            </div>
+
+            <!-- 加载状态 -->
+            <div v-if="loading" class="loading-state">
+              <el-icon class="is-loading"><Loading /></el-icon>
+              <span>加载中...</span>
+            </div>
+
+            <!-- 空状态 -->
+            <div v-else-if="!listData?.records?.length" class="empty-state">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#d9d9d9" stroke-width="1.2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke-linecap="round" stroke-linejoin="round"/>
+                <line x1="12" y1="9" x2="12" y2="13" stroke-linecap="round" stroke-linejoin="round"/>
+                <line x1="12" y1="17" x2="12.01" y2="17" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <p>暂无风险项</p>
+            </div>
+
+            <!-- 表格 -->
+            <div v-else class="table-wrapper">
+              <el-table
+                :data="listData!.records"
+                border
+                stripe
+                :header-cell-style="{ background: '#d9e2ff', color: '#333', fontWeight: '700' }"
+                style="width: 100%"
+              >
+                <el-table-column type="index" label="序号" width="80" align="center" />
+                <el-table-column prop="system" label="专业" align="center" min-width="100" />
+                <el-table-column prop="componentName" label="构件名称" align="center" min-width="160" />
+                <el-table-column prop="problem" label="疑似问题" align="left" min-width="240" show-overflow-tooltip />
+              </el-table>
+            </div>
+
+            <!-- 分页 -->
+            <div v-if="listData && listData.total > 0" class="modal-pagination">
+              <span class="pagination-info">
+                第 {{ (currentPage - 1) * pageSize + 1 }}–{{ Math.min(currentPage * pageSize, listData.total) }} 条，共 {{ listData.total }} 条
+              </span>
+              <div class="pagination-controls">
+                <el-button size="small" :disabled="currentPage <= 1" @click="currentPage = 1; fetchList()">首页</el-button>
+                <el-button size="small" :disabled="currentPage <= 1" @click="currentPage--; fetchList()">
+                  <el-icon><ArrowLeft /></el-icon>
+                </el-button>
+                <el-button
+                  v-for="p in visiblePages"
+                  :key="String(p)"
+                  size="small"
+                  :type="p === currentPage ? 'primary' : 'default'"
+                  :disabled="p === '...'"
+                @click="handlePageClick(p)"
+                >
+                  {{ p }}
+                </el-button>
+                <el-button size="small" :disabled="currentPage >= pageCount" @click="currentPage++; fetchList()">
+                  <el-icon><ArrowRight /></el-icon>
+                </el-button>
+                <el-button size="small" :disabled="currentPage >= pageCount" @click="currentPage = pageCount; fetchList()">末页</el-button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { ArrowLeft, ArrowRight, Loading } from '@element-plus/icons-vue'
+import { getRiskReportList, ProjectRiskReport } from '@/api/risk'
+
+const props = defineProps<{
+  projectId: number
+}>()
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const loading = ref(false)
+const currentPage = ref(1)
+const pageSize = ref(10)
+
+interface ListData {
+  records: ProjectRiskReport[]
+  total: number
+  size: number
+  current: number
+  pages: number
+}
+
+const listData = ref<ListData | null>(null)
+
+const pageCount = computed(() =>
+  listData.value ? Math.max(1, Math.ceil(listData.value.total / pageSize.value)) : 1,
+)
+
+const visiblePages = computed<(number | string)[]>(() => {
+  const total = pageCount.value
+  const cur = currentPage.value
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+  const pages: (number | string)[] = [1]
+  if (cur > 3) pages.push('...')
+  for (let p = Math.max(2, cur - 1); p <= Math.min(total - 1, cur + 1); p++) {
+    pages.push(p)
+  }
+  if (cur < total - 2) pages.push('...')
+  pages.push(total)
+  return pages
+})
+
+async function fetchList() {
+  loading.value = true
+  try {
+    listData.value = await getRiskReportList({
+      projectId: props.projectId,
+      pageNum: currentPage.value,
+      pageSize: pageSize.value,
+    })
+  }
+  catch (err) {
+    console.error('[RiskReportModal] fetchList failed:', err)
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function onIgnoreAll() {
+  // TODO: 调用忽略全部接口
+}
+
+function onConfirmAll() {
+  // TODO: 调用确认修改接口
+}
+
+function handlePageClick(p: number | string) {
+  if (p === '...' || p === currentPage.value) return
+  currentPage.value = p as number
+  fetchList()
+}
+
+onMounted(() => {
+  fetchList()
+})
+</script>
+
+<style scoped>
+/* ── Overlay & Box ───────────────────────────────────────────────────────── */
+.risk-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.risk-modal-box {
+  width: 80vw;
+  max-width: 960px;
+  height: 70vh;
+  background: #fff;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e8e8e8;
+  flex-shrink: 0;
+}
+
+.modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+}
+
+.modal-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  border: 1px solid #e8e8e8;
+  border-radius: 7px;
+  color: #666;
+  cursor: pointer;
+  transition: all 0.2s;
+  padding: 0;
+}
+
+.modal-close-btn:hover {
+  background: #f0f0f0;
+  color: #333;
+}
+
+/* ── Body ──────────────────────────────────────────────────────────────── */
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Action Bar ────────────────────────────────────────────────────────── */
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
+}
+
+/* ── Loading / Empty ───────────────────────────────────────────────────── */
+.loading-state,
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #999;
+  font-size: 14px;
+}
+
+.empty-state p {
+  margin: 0;
+  color: #999;
+  font-size: 14px;
+}
+
+/* ── Table ─────────────────────────────────────────────────────────────── */
+.table-wrapper {
+  flex: 1;
+  overflow: auto;
+  padding: 0 20px;
+  min-height: 0;
+}
+
+/* ── Pagination ─────────────────────────────────────────────────────────── */
+.modal-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  border-top: 1px solid #f0f0f0;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.pagination-info {
+  font-size: 13px;
+  color: #666;
+  white-space: nowrap;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* ── Transitions ─────────────────────────────────────────────────────────── */
+.risk-modal-enter-active,
+.risk-modal-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.risk-modal-enter-active .risk-modal-box,
+.risk-modal-leave-active .risk-modal-box {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.risk-modal-enter-from,
+.risk-modal-leave-to {
+  opacity: 0;
+}
+
+.risk-modal-enter-from .risk-modal-box,
+.risk-modal-leave-to .risk-modal-box {
+  transform: scale(0.96);
+  opacity: 0;
+}
+</style>
