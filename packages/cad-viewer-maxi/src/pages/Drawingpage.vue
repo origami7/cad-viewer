@@ -130,7 +130,7 @@ import type {
   StepStatus,
   SubTaskLog,
   TableCardData,
-} from '../components/drawing-page/ChatSidebar.vue'
+} from '@/types/chat-sidebar'
 import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../api/project'
 import {
   createBBox,
