@@ -6,6 +6,7 @@
       :steps="steps"
       :logs="logs"
       :input-text="inputText"
+      :chat-mode="chatMode"
       :generating-bill="generatingBill"
       :generating-bim="generatingBim"
       :bim-url="currentBimUrl"
@@ -14,6 +15,7 @@
       @back="handleBack"
       @send="handleSend"
       @update:input-text="inputText = $event"
+      @update:chat-mode="chatMode = $event"
       @export-bill="handleExportBill"
       @export-bim="handleExportBim"
       @open-excel="openExcelViewer"
@@ -130,6 +132,7 @@ import type {
   StepStatus,
   SubTaskLog,
   TableCardData,
+  ChatMode,
 } from '@/types/chat-sidebar'
 import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../api/project'
 import {
@@ -147,9 +150,11 @@ import {
   qtoCreate,
   qtoQuery,
   getResultApi,
+  canvasAskApi,
+  addDrawingProjectMessageApi,
 } from '../api/project'
 import { initializeLocale } from '../locale'
-import { store } from '../store'
+import { store, user } from '../store'
 
 // Props & Emits
 const emit = defineEmits<{
@@ -198,6 +203,12 @@ const riskModalVisible = ref(false)
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
 /** 首次计量任务是否已完成，完成后后续发送走 text2sql 对话流程 */
 const hasCompletedTask = ref(false)
+
+/** 对话模式：text2sql 查询数据报表，或 qa 图纸问答检索知识库 */
+const chatMode = ref<ChatMode>('qa')
+
+/** 图纸问答多轮会话 ID（buzTaskId），由后端自动生成时返回 */
+const buzTaskId = ref<string | null>(null)
 
 function openExcelViewer(url: string, title?: string) {
   excelViewerUrl.value = url
@@ -1014,8 +1025,12 @@ function handleSend() {
       startPolling(store.projectId)
     }
   } else {
-    // ── 后续发送 → text2sql 对话流程 ─────────────────────────────────
-    handleChatSend(inputText.value)
+    // ── 后续发送 → 根据 chatMode 路由 ─────────────────────────────────
+    if (chatMode.value === 'qa') {
+      handleQaSend(inputText.value)
+    } else {
+      handleChatSend(inputText.value)
+    }
   }
 
   // Clear input
@@ -1063,6 +1078,81 @@ async function handleChatSend(query: string) {
       role: 'ai',
       text: `查询失败：${(err as Error).message}`,
     })
+  }
+}
+
+/**
+ * 图纸问答流程：调用 canvasAskApi（SSE），流式更新消息内容，
+ * 完成后调用 addDrawingProjectMessageApi 入库。
+ */
+async function handleQaSend(question: string) {
+  if (store.projectId === null) {
+    ElMessage.error('项目 ID 不存在，无法发起问答')
+    return
+  }
+
+  // 占位消息，流式过程中逐步更新 answer
+  const placeholderIdx = messages.value.length
+  messages.value.push({
+    role: 'ai',
+    text: '正在检索知识库并生成回答...',
+    qaAnswer: {
+      type: 'qa-answer',
+      question,
+      answer: '',
+      sources: [],
+    },
+  })
+
+  try {
+    const userId = user.id ? user.id.toString() : 'anonymous'
+
+    await canvasAskApi({
+      user_question: question,
+      project_id: store.projectId,
+      user_id: userId,
+      conversation_id: buzTaskId.value ?? undefined,
+    }, (event) => {
+      const msg = messages.value[placeholderIdx]
+      if (!msg || !msg.qaAnswer) return
+
+      switch (event.type) {
+        case 'progress':
+          if (event.text) msg.qaAnswer.answer += event.text
+          break
+        case 'answer':
+          if (event.answer) msg.qaAnswer.answer += event.answer
+          break
+        case 'sources':
+          if (event.sources) msg.qaAnswer.sources = event.sources
+          break
+        case 'done':
+          if (event.answer) msg.qaAnswer.answer = event.answer
+          if (event.sources) msg.qaAnswer.sources = event.sources
+          break
+        case 'error':
+          msg.text = `问答出错：${event.error}`
+          break
+      }
+    })
+
+    // 问答结束，入库
+    const finalMsg = messages.value[placeholderIdx]
+    if (finalMsg?.qaAnswer) {
+      await addDrawingProjectMessageApi({
+        projectId: store.projectId,
+        buzTaskId: buzTaskId.value ?? undefined,
+        question,
+        answer: finalMsg.qaAnswer.answer,
+        sources: JSON.stringify(finalMsg.qaAnswer.sources),
+      })
+    }
+  }
+  catch (err) {
+    messages.value[placeholderIdx] = {
+      role: 'ai',
+      text: `问答失败：${(err as Error).message}`,
+    }
   }
 }
 

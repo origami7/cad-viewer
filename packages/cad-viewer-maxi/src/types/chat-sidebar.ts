@@ -63,6 +63,8 @@ export interface ChatMessage {
   tableCard?: TableCardData
   /** 风险报告卡片（role='ai' 时使用） */
   riskCard?: RiskCardData
+  /** 图纸问答结果（role='ai' 且 mode='qa' 时使用） */
+  qaAnswer?: QAAnswerMessage
 }
 
 // ─── Calculation Step ────────────────────────────────────────────────────────
@@ -95,4 +97,42 @@ export interface LogGroup {
   name: string
   status: StepStatus
   logs: SubTaskLog[]
+}
+
+// ─── Chat Mode ────────────────────────────────────────────────────────────────
+
+/** 对话模式：text2sql 查询数据报表，或图纸问答检索知识库 */
+export type ChatMode = 'text2sql' | 'qa'
+
+// ─── QA Sources ──────────────────────────────────────────────────────────────
+
+export interface QASource {
+  id: number
+  text: string
+  score: number
+  docId?: string
+  task_id?: string
+}
+
+// ─── QA SSE event types ──────────────────────────────────────────────────────
+
+export type QASSEType = 'start' | 'progress' | 'sources' | 'answer' | 'done' | 'error'
+
+export interface QASSEEvent {
+  type: QASSEType
+  text?: string
+  message_id?: string
+  answer?: string
+  sources?: QASource[]
+  error?: string
+}
+
+// ─── QA Answer message ────────────────────────────────────────────────────────
+
+export interface QAAnswerMessage {
+  /** 固定为 'qa-answer'，模板据此渲染 */
+  type: 'qa-answer'
+  question: string
+  answer: string
+  sources: QASource[]
 }

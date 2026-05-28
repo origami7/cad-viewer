@@ -577,3 +577,122 @@ export async function getResultApi(req: GetResultRequest): Promise<GetResultResp
 
   return result
 }
+
+// ─── Drawing QA ─────────────────────────────────────────────────────────────
+
+const QA_BASE_URL = 'http://58.211.165.130:18888/qasearchapi'
+
+export interface CanvasAskRequest {
+  user_question: string
+  project_id: number
+  user_id: string
+  conversation_id?: string
+  doc_id?: string
+  top_k?: number
+}
+
+export type CanvasAskCallback = (event: {
+  type: string
+  text?: string
+  message_id?: string
+  answer?: string
+  sources?: Array<{
+    id: number
+    text: string
+    score: number
+    docId?: string
+    task_id?: string
+  }>
+  error?: string
+}) => void
+
+/**
+ * 调用图纸问答 SSE 流式接口 canvas_ask。
+ * 每次服务端推送一个 SSE 事件，callback 会被调用一次。
+ */
+export async function canvasAskApi(
+  req: CanvasAskRequest,
+  callback: CanvasAskCallback,
+): Promise<void> {
+  const url = `${QA_BASE_URL}/canvas_ask`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    },
+    body: JSON.stringify(req),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (!trimmed.startsWith('data: ')) continue
+      const dataStr = trimmed.slice(6).trim()
+      if (!dataStr) continue
+      try {
+        const event = JSON.parse(dataStr)
+        callback(event)
+      }
+      catch {
+        // ignore parse errors
+      }
+    }
+  }
+}
+
+// ─── Drawing Project QA ─────────────────────────────────────────────────────
+
+export interface AddDrawingProjectMessageRequest {
+  projectId: number
+  buzTaskId?: string
+  question: string
+  answer: string
+  sources?: string
+}
+
+export interface AddDrawingProjectMessageResponse {
+  code: number
+  msg: string
+  data: { recordId: number } | null
+}
+
+/**
+ * 调用 /drawingProject/addMessage 将问答记录入库。
+ */
+export async function addDrawingProjectMessageApi(
+  req: AddDrawingProjectMessageRequest,
+): Promise<void> {
+  const response = await fetch(`${BASE_URL}/drawingProject/addMessage`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(req),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: AddDrawingProjectMessageResponse = await response.json()
+  if (result.code !== 200) {
+    throw new Error(result.msg || '问答记录入库失败')
+  }
+}

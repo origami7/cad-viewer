@@ -318,6 +318,32 @@
             </div>
           </template>
 
+          <!-- ── AI 图纸问答结果 ───────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && msg.qaAnswer">
+            <div class="qa-answer-card">
+              <div class="qa-answer__question">{{ msg.qaAnswer.question }}</div>
+              <div class="qa-answer__answer">{{ msg.qaAnswer.answer }}</div>
+              <div v-if="msg.qaAnswer.sources.length > 0" class="qa-answer__sources">
+                <div class="qa-sources-title">引用来源</div>
+                <div
+                  v-for="(src, idx) in msg.qaAnswer.sources"
+                  :key="idx"
+                  class="qa-source-item"
+                >
+                  <span class="qa-source-id">{{ idx + 1 }}.</span>
+                  <span class="qa-source-text">{{ src.text }}</span>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
+          <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard && !msg.riskCard && !msg.qaAnswer">
+            <div class="message-bubble ai-bubble">
+              {{ msg.text }}
+            </div>
+          </template>
+
         </div>
       </div>
 
@@ -356,6 +382,21 @@
           </button>
         </div>
         <div class="chat-input-wrapper">
+          <div class="mode-toggle-bar">
+            <span class="mode-toggle-label">模式</span>
+            <div class="mode-toggle-group">
+              <button
+                class="mode-toggle-btn"
+                :class="{ 'mode-toggle-btn--active': chatMode === 'text2sql' }"
+                @click="chatMode !== 'text2sql' && switchChatMode()"
+              >text2sql</button>
+              <button
+                class="mode-toggle-btn"
+                :class="{ 'mode-toggle-btn--active': chatMode === 'qa' }"
+                @click="chatMode !== 'qa' && switchChatMode()"
+              >图纸问答</button>
+            </div>
+          </div>
           <el-input
             :model-value="inputText"
             type="textarea"
@@ -407,6 +448,7 @@ import type {
   StepStatus,
   SubTaskLog,
   LogGroup,
+  ChatMode,
 } from '@/types/chat-sidebar'
 
 // ─── Props & Emits ───────────────────────────────────────────────────────────
@@ -416,6 +458,8 @@ const props = defineProps<{
   steps: CalculationStep[]
   logs: SubTaskLog[]
   inputText: string
+  /** 当前对话模式：text2sql 或 qa */
+  chatMode: ChatMode
   /** 正在生成工程量清单（按钮 loading 状态） */
   generatingBill: boolean
   /** 正在生成 BIM 模型（按钮 loading 状态） */
@@ -437,6 +481,8 @@ const emit = defineEmits<{
   'export-bim': []
   /** 算量主流程全部完成（所有步骤 status=completed），允许进入 text2sql 对话 */
   'task-complete': []
+  /** 切换对话模式：text2sql ↔ qa */
+  'update:chatMode': [mode: ChatMode]
   /** 打开 Excel 查看弹窗 */
   'open-excel': [url: string, title?: string]
   /** 打开 BIM 查看器弹窗 */
@@ -446,6 +492,10 @@ const emit = defineEmits<{
   /** 打开 text2sql 表格结果弹窗 */
   'open-table': [card: TableCardData]
 }>()
+
+function switchChatMode() {
+  emit('update:chatMode', props.chatMode === 'text2sql' ? 'qa' : 'text2sql')
+}
 
 // ─── Fixed 5-step plan ───────────────────────────────────────────────────────
 
@@ -1379,5 +1429,117 @@ function openRiskReport() {
 .table-card:hover .table-card__arrow {
   color: #52c41a;
   transform: translateX(3px);
+}
+
+/* ── 模式切换栏 ─────────────────────────────────────────────────────────── */
+.mode-toggle-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.mode-toggle-label {
+  font-size: 12px;
+  color: #999;
+  flex-shrink: 0;
+}
+
+.mode-toggle-group {
+  display: flex;
+  background: #f0f0f0;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mode-toggle-btn {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  background: transparent;
+  color: #666;
+  transition: background 0.2s, color 0.2s;
+}
+
+.mode-toggle-btn--active {
+  background: #ffffff;
+  color: #3761ff;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* ── 图纸问答卡片 ─────────────────────────────────────────────────────────── */
+.qa-answer-card {
+  width: 100%;
+  max-width: 340px;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.qa-answer__question {
+  padding: 10px 14px;
+  background: #f5f5f5;
+  font-size: 13px;
+  color: #666;
+  font-style: italic;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.qa-answer__question::before {
+  content: 'Q: ';
+  font-weight: 600;
+  color: #3761ff;
+}
+
+.qa-answer__answer {
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #1a1a1a;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.qa-answer__answer::before {
+  content: 'A: ';
+  font-weight: 600;
+  color: #52c41a;
+}
+
+.qa-answer__sources {
+  padding: 10px 14px;
+  border-top: 1px solid #f0f0f0;
+  background: #fafafa;
+}
+
+.qa-sources-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #999;
+  margin-bottom: 6px;
+}
+
+.qa-source-item {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+  color: #666;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+
+.qa-source-id {
+  color: #3761ff;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.qa-source-text {
+  word-break: break-word;
 }
 </style>
