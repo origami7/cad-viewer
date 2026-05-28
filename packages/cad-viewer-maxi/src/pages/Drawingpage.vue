@@ -1082,7 +1082,7 @@ async function handleChatSend(query: string) {
 }
 
 /**
- * 图纸问答流程：调用 canvasAskApi（SSE），流式更新消息内容，
+ * 图纸问答流程：调用 canvasAskApi（SSE），流式更新 text 字段，
  * 完成后调用 addDrawingProjectMessageApi 入库。
  */
 async function handleQaSend(question: string) {
@@ -1091,21 +1091,17 @@ async function handleQaSend(question: string) {
     return
   }
 
-  // 占位消息，流式过程中逐步更新 answer
   const placeholderIdx = messages.value.length
   messages.value.push({
     role: 'ai',
     text: '正在检索知识库并生成回答...',
-    qaAnswer: {
-      type: 'qa-answer',
-      question,
-      answer: '',
-      sources: [],
-    },
+    isStreaming: true,
   })
 
   try {
     const userId = user.id ? user.id.toString() : 'anonymous'
+    let finalAnswer = ''
+    let finalSources: Array<{ id: number; text: string; score: number }> = []
 
     await canvasAskApi({
       user_question: question,
@@ -1114,39 +1110,41 @@ async function handleQaSend(question: string) {
       conversation_id: buzTaskId.value ?? undefined,
     }, (event) => {
       const msg = messages.value[placeholderIdx]
-      if (!msg || !msg.qaAnswer) return
+      if (!msg) return
 
       switch (event.type) {
         case 'progress':
-          if (event.text) msg.qaAnswer.answer += event.text
+          if (event.text) msg.text += event.text
           break
         case 'answer':
-          if (event.answer) msg.qaAnswer.answer += event.answer
-          break
-        case 'sources':
-          if (event.sources) msg.qaAnswer.sources = event.sources
+          if (event.answer) {
+            finalAnswer += event.answer
+            msg.text = `正在检索知识库并生成回答...\n\n${finalAnswer}`
+          }
           break
         case 'done':
-          if (event.answer) msg.qaAnswer.answer = event.answer
-          if (event.sources) msg.qaAnswer.sources = event.sources
+          msg.isStreaming = false
+          if (event.answer) {
+            finalAnswer = event.answer
+            msg.text = finalAnswer
+          }
+          if (event.sources) finalSources = event.sources
           break
         case 'error':
+          msg.isStreaming = false
           msg.text = `问答出错：${event.error}`
           break
       }
     })
 
-    // 问答结束，入库
-    const finalMsg = messages.value[placeholderIdx]
-    if (finalMsg?.qaAnswer) {
-      await addDrawingProjectMessageApi({
-        projectId: store.projectId,
-        buzTaskId: buzTaskId.value ?? undefined,
-        question,
-        answer: finalMsg.qaAnswer.answer,
-        sources: JSON.stringify(finalMsg.qaAnswer.sources),
-      })
-    }
+    // 入库
+    await addDrawingProjectMessageApi({
+      projectId: store.projectId,
+      buzTaskId: buzTaskId.value ?? undefined,
+      question,
+      answer: finalAnswer,
+      sources: JSON.stringify(finalSources),
+    })
   }
   catch (err) {
     messages.value[placeholderIdx] = {

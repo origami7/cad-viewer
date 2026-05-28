@@ -289,10 +289,16 @@
             </div>
           </template>
 
-          <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
+          <!-- ── AI 普通文字消息 / 流式消息 ──────────────────────────────── -->
           <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard && !msg.riskCard">
             <div class="message-bubble ai-bubble">
               {{ msg.text }}
+            </div>
+            <!-- 流式打字动画 -->
+            <div v-if="msg.isStreaming" class="streaming-indicator">
+              <span class="dot" />
+              <span class="dot" />
+              <span class="dot" />
             </div>
           </template>
 
@@ -315,32 +321,6 @@
               <div class="risk-card__arrow">
                 <el-icon><ArrowRight /></el-icon>
               </div>
-            </div>
-          </template>
-
-          <!-- ── AI 图纸问答结果 ───────────────────────────────────────── -->
-          <template v-else-if="msg.role === 'ai' && msg.qaAnswer">
-            <div class="qa-answer-card">
-              <div class="qa-answer__question">{{ msg.qaAnswer.question }}</div>
-              <div class="qa-answer__answer">{{ msg.qaAnswer.answer }}</div>
-              <div v-if="msg.qaAnswer.sources.length > 0" class="qa-answer__sources">
-                <div class="qa-sources-title">引用来源</div>
-                <div
-                  v-for="(src, idx) in msg.qaAnswer.sources"
-                  :key="idx"
-                  class="qa-source-item"
-                >
-                  <span class="qa-source-id">{{ idx + 1 }}.</span>
-                  <span class="qa-source-text">{{ src.text }}</span>
-                </div>
-              </div>
-            </div>
-          </template>
-
-          <!-- ── AI 普通文字消息 ───────────────────────────────────────── -->
-          <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard && !msg.riskCard && !msg.qaAnswer">
-            <div class="message-bubble ai-bubble">
-              {{ msg.text }}
             </div>
           </template>
 
@@ -1471,75 +1451,28 @@ function openRiskReport() {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* ── 图纸问答卡片 ─────────────────────────────────────────────────────────── */
-.qa-answer-card {
-  width: 100%;
-  max-width: 340px;
-  border: 1px solid #e8e8e8;
-  border-radius: 10px;
-  overflow: hidden;
-  margin-top: 4px;
-}
-
-.qa-answer__question {
-  padding: 10px 14px;
-  background: #f5f5f5;
-  font-size: 13px;
-  color: #666;
-  font-style: italic;
-  border-bottom: 1px solid #e8e8e8;
-}
-
-.qa-answer__question::before {
-  content: 'Q: ';
-  font-weight: 600;
-  color: #3761ff;
-}
-
-.qa-answer__answer {
-  padding: 12px 14px;
-  font-size: 13px;
-  color: #1a1a1a;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.qa-answer__answer::before {
-  content: 'A: ';
-  font-weight: 600;
-  color: #52c41a;
-}
-
-.qa-answer__sources {
-  padding: 10px 14px;
-  border-top: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-.qa-sources-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: #999;
-  margin-bottom: 6px;
-}
-
-.qa-source-item {
+/* ── 流式打字动画 ─────────────────────────────────────────────────────── */
+.streaming-indicator {
   display: flex;
-  gap: 6px;
-  font-size: 12px;
-  color: #666;
-  line-height: 1.5;
-  margin-bottom: 4px;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 0 4px;
 }
 
-.qa-source-id {
-  color: #3761ff;
-  font-weight: 600;
-  flex-shrink: 0;
+.streaming-indicator .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: #94a3b8;
+  animation: typing-bounce 1.4s ease-in-out infinite;
 }
 
-.qa-source-text {
-  word-break: break-word;
+.streaming-indicator .dot:nth-child(2) { animation-delay: 0.2s; }
+.streaming-indicator .dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-5px); }
 }
 </style>
