@@ -45,34 +45,6 @@
         @create="onViewerCreate"
         base-url="https://cdn.jsdelivr.net/gh/mlightcad/cad-data@main/"
       />
-      <!-- 调试标注按钮 -->
-      <div class="debug-annotation-bar">
-        <el-button size="small" type="primary" @click="testAnnotations">
-          测试标注
-        </el-button>
-        <el-button size="small" type="success" @click="zoomToMarkers">
-          缩放到标注区
-        </el-button>
-        <el-button size="small" type="danger" @click="clearAnnotations">
-          清除标注
-        </el-button>
-        <el-button size="small" type="warning" @click="testGetCanvas90">
-          调试 getCanvas
-        </el-button>
-        <el-button size="small" type="info" @click="testGetComponent90">
-          调试 getComponent
-        </el-button>
-        <el-input-number
-          v-model="testId"
-          :min="1"
-          size="small"
-          controls-position="right"
-          style="width: 100px"
-        />
-        <el-button size="small" type="primary" @click="testGetProject">
-          调试 getProject
-        </el-button>
-      </div>
     </div>
 
     <!-- Excel 查看弹窗（叠加在 CAD 上方） -->
@@ -138,10 +110,6 @@ import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../ap
 import {
   createBBox,
   clearAllBBoxes,
-  createLine,
-  clearAllLines,
-  createLocationMarker,
-  clearAllLocationMarkers,
 } from '../composables/drawing-page'
 import {
   getCanvas,
@@ -168,9 +136,6 @@ const selectedMode = ref<AcEdOpenMode>(AcEdOpenMode.Write)
 const sidebarCollapsed = ref(false)
 
 const inputText = ref('')
-
-/** 调试用：手动输入的测试 ID */
-const testId = ref(90)
 
 // ─── 工程量清单生成状态 ─────────────────────────────────────────────────
 /** 正在生成工程量清单（按钮 loading + 轮询中） */
@@ -764,152 +729,7 @@ const onViewerCreate = () => {
     'exit',
     new AcApQuitCmd()
   )
-  console.log('[DEBUG] CAD Viewer created. 点击「测试标注」按钮开始调试标注渲染。')
-}
-
-// ─── 调试标注按钮 ───────────────────────────────────────────────────────────
-const testAnnotations = () => {
-  const doc = AcApDocManager.instance.curDocument
-  if (!doc) {
-    ElMessage.warning('[DEBUG] No active document')
-    return
-  }
-
-  clearAnnotations()
-
-  const baseX = 10
-  const baseY = 10
-  const offset = 50
-
-  // 1. LocationMarkers
-  createLocationMarker({ x: baseX, y: baseY, color: '#FF0000', layerName: '$TEST_LOCATION_R' })
-  createLocationMarker({ x: baseX + offset, y: baseY, color: '#00FF00', layerName: '$TEST_LOCATION_G' })
-  createLocationMarker({ x: baseX + offset * 2, y: baseY, color: '#0000FF', layerName: '$TEST_LOCATION_B' })
-
-  // 2. Lines
-  createLine({ points: [{ x: baseX, y: baseY + offset }, { x: baseX + offset * 2, y: baseY + offset }], color: '#FF0000', layerName: '$TEST_LINE_R' })
-  createLine({ points: [{ x: baseX, y: baseY + offset * 1.5 }, { x: baseX + offset * 2, y: baseY + offset * 1.5 }], color: '#00FF00', layerName: '$TEST_LINE_G' })
-  createLine({ points: [{ x: baseX, y: baseY + offset * 2 }, { x: baseX + offset * 2, y: baseY + offset * 2 }], color: '#0000FF', layerName: '$TEST_LINE_B' })
-
-  // 3. BBox
-  createBBox({
-    points: [
-      { x: baseX + offset * 3, y: baseY },
-      { x: baseX + offset * 5, y: baseY },
-      { x: baseX + offset * 5, y: baseY + offset * 2 },
-      { x: baseX + offset * 3, y: baseY + offset * 2 }
-    ],
-    color: '#FF0000',
-    layerName: '$TEST_BBOX_R'
-  })
-  createBBox({
-    points: [
-      { x: baseX + offset * 6, y: baseY },
-      { x: baseX + offset * 8, y: baseY },
-      { x: baseX + offset * 8, y: baseY + offset * 2 },
-      { x: baseX + offset * 6, y: baseY + offset * 2 }
-    ],
-    color: '#00FF00',
-    layerName: '$TEST_BBOX_G'
-  })
-  createBBox({
-    points: [
-      { x: baseX + offset * 3, y: baseY + offset * 3 },
-      { x: baseX + offset * 5, y: baseY + offset * 3 },
-      { x: baseX + offset * 5, y: baseY + offset * 5 },
-      { x: baseX + offset * 3, y: baseY + offset * 5 }
-    ],
-    color: '#0000FF',
-    layerName: '$TEST_BBOX_B'
-  })
-
-  ElMessage.success('已创建 9 个调试标注（3 LocationMarker + 3 Line + 3 BBox）')
-}
-
-const zoomToMarkers = () => {
-  try {
-    const view = AcApDocManager.instance.curView
-    const db = AcApDocManager.instance.curDocument.database
-    if (!db) return
-
-    // 优先使用文件实际范围；若为空则用标注区域
-    if (!db.extents.isEmpty()) {
-      const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
-      if (typeof AcGeBox2d !== 'undefined') {
-        const box = new AcGeBox2d()
-        box.set({ x: db.extents.min.x, y: db.extents.min.y }, { x: db.extents.max.x, y: db.extents.max.y })
-        view.zoomTo(box, 1.2)
-        console.log('[DEBUG] zoomTo drawing extents')
-      }
-    }
-    else {
-      const { AcGeBox2d } = (window as any).__mlightcad_data_model || {}
-      if (typeof AcGeBox2d !== 'undefined') {
-        const box = new AcGeBox2d()
-        box.set({ x: 0, y: 0 }, { x: 500, y: 400 })
-        view.zoomTo(box, 1.2)
-        console.log('[DEBUG] zoomTo fixed box (0,0)-(500,400)')
-      }
-    }
-  }
-  catch (e) {
-    console.warn('[DEBUG] Auto-zoom failed:', e)
-  }
-}
-
-const clearAnnotations = () => {
-  clearAllLocationMarkers()
-  clearAllLines()
-  clearAllBBoxes()
-  console.log('[DEBUG] All test annotations cleared.')
-}
-
-const testGetCanvas90 = async () => {
-  try {
-    ElMessage.info(`正在请求 getCanvas(${testId.value})...`)
-    const result = await getCanvas(testId.value)
-    canvasList.value = result.list
-    dwg2dxfUrl.value = result.dwg2dxfUrl ?? ''
-    renderPicFrameBBoxes(result.list)
-    ElMessage.success(`getCanvas(${testId.value}) 返回 ${result.list.length} 张图纸`)
-  }
-  catch (err) {
-    ElMessage.error((err as Error).message || `getCanvas(${testId.value}) 请求失败`)
-    console.error(`[DEBUG] getCanvas(${testId.value}) error:`, err)
-  }
-}
-
-const testGetComponent90 = async () => {
-  try {
-    ElMessage.info(`正在请求 getComponent(${testId.value})...`)
-    const result = await getComponent(testId.value)
-    store.projectId = testId.value
-    console.log(`[DEBUG] getComponent(${testId.value}) result:`, JSON.stringify(result, null, 2))
-    componentData.value = result
-    billTree.value = buildBillTreeFromComponent(result)
-    ElMessage.success(
-      result.status === 1
-        ? `构件清单已生成，共 ${result.buildings.length} 个楼栋`
-        : '构件清单生成中，暂无数据',
-    )
-  }
-  catch (err) {
-    ElMessage.error((err as Error).message || `getComponent(${testId.value}) 请求失败`)
-    console.error(`[DEBUG] getComponent(${testId.value}) error:`, err)
-  }
-}
-
-const testGetProject = async () => {
-  try {
-    ElMessage.info(`正在请求 getProject(${testId.value})...`)
-    const result = await getProjectDetails(testId.value)
-    console.log(`[DEBUG] getProject(${testId.value}) result:`, JSON.stringify(result, null, 2))
-    ElMessage.success(`getProject(${testId.value}) 请求成功`)
-  }
-  catch (err) {
-    ElMessage.error((err as Error).message || `getProject(${testId.value}) 请求失败`)
-    console.error(`[DEBUG] getProject(${testId.value}) error:`, err)
-  }
+  console.log('[DEBUG] CAD Viewer created.')
 }
 
 /** 将 getCanvas 返回的图纸列表中的 picFrame 渲染为 BBox 边界框 */
@@ -1495,17 +1315,6 @@ function parseDualCenter(center: string): [{ x: number; y: number }, { x: number
   right: auto !important;
   max-width: none !important;
   overflow: visible !important;
-}
-
-/* 调试标注按钮 */
-.debug-annotation-bar {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 100;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 
 /* 确保页脚也是绝对定位 */
