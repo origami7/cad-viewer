@@ -12,7 +12,7 @@
 
     <!-- 统一消息流 -->
     <div class="chat-content">
-      <div class="chat-messages">
+      <div class="chat-messages" ref="messagesContainerRef">
         <div
           v-for="(msg, index) in messages"
           :key="index"
@@ -389,7 +389,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   ArrowRight,
   Back,
@@ -728,6 +728,42 @@ const { width: sidebarWidth, isDragging, startResize: onResizeStart } = useSideb
 
 /** 风险报告弹窗显示状态 */
 const riskModalVisible = ref(false)
+
+/** 消息列表容器 ref，用于自动滚动 */
+const messagesContainerRef = ref<HTMLElement | null>(null)
+
+/**
+ * 监听 messages 变化，自动滚动到底部。
+ * 使用 nextTick 确保 DOM 已更新后再执行滚动。
+ * 只有当用户未主动滚动（滚动距离 < 50px）时才自动滚动，
+ * 否则用户可能正在查看历史消息，不应打断。
+ */
+watch(
+  () => props.messages.length,
+  async () => {
+    await nextTick()
+    const el = messagesContainerRef.value
+    if (!el) return
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    if (distanceFromBottom < 50) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    }
+  },
+)
+
+/** 监听 logs 变化，自动滚动到底部（同上，尊重用户主动滚动） */
+watch(
+  () => props.logs.length,
+  async () => {
+    await nextTick()
+    const el = messagesContainerRef.value
+    if (!el) return
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    if (distanceFromBottom < 50) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    }
+  },
+)
 
 /** 点击 BIM 卡片触发 BIM 查看器弹窗 */
 const handleOpenBim = () => {
