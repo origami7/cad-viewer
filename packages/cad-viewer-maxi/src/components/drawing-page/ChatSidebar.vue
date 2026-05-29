@@ -53,7 +53,6 @@
               <RiskCard
                 :title="msg.riskCard!.title"
                 :subtitle="msg.riskCard!.subtitle"
-                @click="emit('ai-fix')"
               />
             </template>
           </MessageBubble>
@@ -64,7 +63,6 @@
         <QuickActionsCapsules
           :all-steps-completed="allStepsCompleted"
           :generating-bill="generatingBill"
-          @ai-fix="emit('ai-fix')"
           @export-bill="emit('export-bill')"
         />
         <ChatInputSection
@@ -126,7 +124,6 @@ const emit = defineEmits<{
   'back': []
   'send': []
   'update:inputText': [value: string]
-  'ai-fix': []
   'export-bill': []
   'task-complete': []
   'update:chatMode': [mode: ChatMode]
@@ -152,6 +149,7 @@ const {
   allStepsCompleted,
 } = useCalculationSteps(
   () => props.steps,
+  undefined,
   () => emit('task-complete'),
 )
 

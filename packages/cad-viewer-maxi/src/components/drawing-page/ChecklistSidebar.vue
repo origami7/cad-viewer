@@ -5,6 +5,11 @@
       <el-icon class="toggle-sidebar-btn" :class="{ 'is-collapsed': isCollapsed }" @click="toggleCollapse">
         <Fold />
       </el-icon>
+      <div v-if="!isCollapsed" class="sidebar-header-title">
+        <el-icon class="sidebar-header-icon"><Tickets /></el-icon>
+        <span class="sidebar-header-label">工程量清单</span>
+        <span class="sidebar-header-count">{{ flatDisplayList.length }}</span>
+      </div>
     </div>
 
     <!-- 主内容区（折叠时隐藏） -->
@@ -23,15 +28,14 @@
             <el-icon><Search /></el-icon>
           </template>
         </el-input>
-        <el-button
-          class="toggle-btn"
-          :title="allExpanded ? '全部折叠' : '全部展开'"
-          @click="toggleAll"
+        <button
+          class="capsule-btn capsule-btn--ai-fix"
+          :disabled="!allStepsCompleted"
+          @click="emit('ai-fix')"
         >
-          <el-icon>
-            <component :is="allExpanded ? 'ArrowDown' : 'ArrowRight'" />
-          </el-icon>
-        </el-button>
+          <span>AI识别修改提示</span>
+          <el-icon><ArrowRight /></el-icon>
+        </button>
       </div>
 
       <!-- 上下分屏主体 -->
@@ -39,12 +43,6 @@
 
         <!-- 上：工程量清单 -->
         <div class="panel panel--bill" v-loading="detailLoading" element-loading-text="加载中...">
-          <div class="panel-header">
-            <el-icon class="panel-icon"><Tickets /></el-icon>
-            <span class="panel-title">工程量清单</span>
-            <span class="panel-count">{{ flatDisplayList.length }}</span>
-          </div>
-
           <div class="bill-table-wrap">
             <table class="bill-table">
               <thead>
@@ -274,6 +272,8 @@ const props = defineProps<{
   treeData: BillNode[]
   /** getComponent 轮询进行中（展示加载动画） */
   billLoading?: boolean
+  /** 算量步骤全部完成 */
+  allStepsCompleted?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -283,6 +283,8 @@ const emit = defineEmits<{
   'node-select': [node: BillNode]
   /** 构件明细条目选中事件 — 携带单条明细坐标，供 CAD 视图定位 */
   'detail-select': [detail: ComponentDetailDto]
+  /** AI 识别修改提示 */
+  'ai-fix': []
 }>()
 
 // ─── 折叠状态 ────────────────────────────────────────────────────────────────
@@ -331,36 +333,6 @@ watch(searchKeyword, () => {
 })
 
 // ─── 展开/折叠 ────────────────────────────────────────────────────────────────
-
-/** 所有节点是否均已展开 */
-const allExpanded = computed(() => {
-  const allLeafIds = new Set<string>()
-  const collectLeaves = (nodes: BillNode[]) => {
-    for (const n of nodes) {
-      if (n.isLeaf) allLeafIds.add(n.id)
-      else if (n.children?.length) collectLeaves(n.children)
-    }
-  }
-  collectLeaves(props.treeData)
-  return allLeafIds.size > 0 && [...allLeafIds].every((id) => expandedIdsSet.has(id))
-})
-
-function toggleAll() {
-  if (allExpanded.value) {
-    expandedIdsSet.clear()
-  }
-  else {
-    const expandAll = (nodes: BillNode[]) => {
-      for (const n of nodes) {
-        if (!n.isLeaf) {
-          expandedIdsSet.add(n.id)
-          if (n.children?.length) expandAll(n.children)
-        }
-      }
-    }
-    expandAll(props.treeData)
-  }
-}
 
 function toggleNode(id: string) {
   if (expandedIdsSet.has(id)) expandedIdsSet.delete(id)
@@ -731,9 +703,49 @@ function onSearchInput() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid #f0f0f0;
   height: 32px;
+  flex-shrink: 0;
+}
+
+.sidebar-header-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.sidebar-header-icon {
+  font-size: 15px;
+  color: #3761ff;
+  flex-shrink: 0;
+}
+
+.sidebar-header-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-header-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  background: #e8f0ff;
+  border: 1px solid #c3d4ff;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #3761ff;
   flex-shrink: 0;
 }
 
@@ -794,26 +806,46 @@ function onSearchInput() {
   font-size: 13px;
 }
 
-.toggle-btn {
-  display: flex;
+/* ── 搜索栏胶囊按钮 ────────────────────────────────────────────────────── */
+.capsule-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid #e8e8e8;
+  gap: 4px;
+  padding: 5px 12px;
+  background: #ffffff;
+  border: 1px solid #d9e4ff;
   border-radius: 8px;
-  background: #fafafa;
-  color: #666;
+  font-size: 13px;
+  color: #333;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
   flex-shrink: 0;
 }
 
-.toggle-btn:hover {
-  background: #f0f5ff;
+.capsule-btn:hover:not(:disabled) {
+  background: #3761ff;
   border-color: #3761ff;
-  color: #3761ff;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(55, 97, 255, 0.25);
+}
+
+.capsule-btn:hover:not(:disabled) .el-icon {
+  transform: translateX(2px);
+}
+
+.capsule-btn .el-icon {
+  font-size: 13px;
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+
+.capsule-btn:disabled {
+  background: #f5f5f5;
+  border-color: #e0e0e0;
+  color: #aaa;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 /* ── 上下分屏容器 ───────────────────────────────────────────────────────── */
@@ -893,21 +925,6 @@ function onSearchInput() {
   font-weight: 600;
   color: #333;
   flex: 1;
-}
-
-.panel-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  background: #e8f0ff;
-  border: 1px solid #c3d4ff;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #3761ff;
 }
 
 /* ── 工程量清单表格 ────────────────────────────────────────────────────── */

@@ -27,8 +27,10 @@
       :project-id="store.projectId ?? 0"
       :tree-data="billTree"
       :bill-loading="billLoading"
+      :all-steps-completed="allStepsCompleted"
       @node-select="handleNodeSelect"
       @detail-select="handleDetailSelect"
+      @ai-fix="modals.risk.open"
     />
 
     <!-- 右侧：CAD 画布 -->

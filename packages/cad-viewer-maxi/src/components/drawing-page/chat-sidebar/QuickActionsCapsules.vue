@@ -1,9 +1,5 @@
 <template>
   <div class="quick-actions-capsules">
-    <button class="capsule-btn" :disabled="!allStepsCompleted" @click="emit('ai-fix')">
-      <span>AI识别修改提示</span>
-      <el-icon><ArrowRight /></el-icon>
-    </button>
     <button
       class="capsule-btn"
       :disabled="!allStepsCompleted || generatingBill"
@@ -25,7 +21,6 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'ai-fix': []
   'export-bill': []
 }>()
 </script>
