@@ -53,7 +53,10 @@ export function useCalculationSteps(
 ) {
   /** 如果外部传入了 nodeStatusMap 则使用它；否则从 liveSteps 的 backendNodeStatus 字段收集 */
   const nodeStatusMap = computed<Record<string, string>>(() => {
-    if (nodeStatusMapArg) return nodeStatusMapArg()
+    if (nodeStatusMapArg) {
+      const m = nodeStatusMapArg()
+      return m ?? {}
+    }
     // fallback: 从 liveSteps 中收集每个步骤的 backendNodeStatus
     const map: Record<string, string> = {}
     for (const s of liveSteps()) {
@@ -103,8 +106,7 @@ export function useCalculationSteps(
     STEP_DEFINITIONS.map((def) => {
       const nodes = def.backendNodes ?? [def.id]
       const statuses = nodes
-        .map((n) => (nodeStatusMap.value[n] as BackendStatus) ?? '0')
-        .filter(Boolean)
+        .map((n) => (nodeStatusMap.value[n] ?? '0') as BackendStatus)
 
       const derived = statuses.length > 0
         ? deriveStatus(statuses)
