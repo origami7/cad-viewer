@@ -2,7 +2,7 @@
  * 消息列表 / 日志区域自动滚动到底部
  *
  * - 监听 messages.length 或 logs.length 变化
- * - 仅在用户未主动滚动（距离底部 < 50px）时自动滚动
+ * - 只要有新消息就无条件滚动到底部
  * - 内部使用 nextTick 确保 DOM 更新后再执行
  */
 
@@ -15,10 +15,7 @@ export function useAutoScroll(targetRef: ReturnType<typeof ref<HTMLElement | nul
       await nextTick()
       const el = targetRef.value
       if (!el) return
-      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-      if (distanceFromBottom < 50) {
-        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-      }
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
     },
   )
 }
@@ -34,10 +31,7 @@ export function useAutoScrollOnLength(
       await nextTick()
       const el = targetRef.value
       if (!el) return
-      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-      if (distanceFromBottom < 50) {
-        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-      }
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
     },
   )
 }
