@@ -258,6 +258,7 @@ import type {
   ComponentDetailGroupResponse,
 } from '../../api/project'
 import { createLocationMarker, clearAllLocationMarkers, createLine, clearAllLines } from '../../composables/drawing-page'
+import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
 import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
 import { AcGeBox2d } from '@mlightcad/data-model'
 
@@ -689,32 +690,6 @@ function zoomToAllMarkers(points: { x: number; y: number }[]) {
   catch (e) {
     console.warn('-> zoomToAllMarkers 失败:', e)
   }
-}
-
-/** 解析单个坐标点 "(x, y)" 或 "x,y" */
-function parseSingleCenter(center: string): [number, number] | null {
-  const trimmed = center.trim()
-  const match = trimmed.match(/^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/)
-  if (!match) return null
-  const x = parseFloat(match[1])
-  const y = parseFloat(match[2])
-  if (isNaN(x) || isNaN(y)) return null
-  return [x, y]
-}
-
-/** 解析两个坐标点 "(x1, y1), (x2, y2)" */
-function parseDualCenter(center: string): [{ x: number; y: number }, { x: number; y: number }] | null {
-  const trimmed = center.trim()
-  const match = trimmed.match(
-    /^[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*[\s,]+[\(\s]*(-?[\d.]+)[\s,]+(-?[\d.]+)[\)\s]*$/,
-  )
-  if (!match) return null
-  const x1 = parseFloat(match[1])
-  const y1 = parseFloat(match[2])
-  const x2 = parseFloat(match[3])
-  const y2 = parseFloat(match[4])
-  if (isNaN(x1) || isNaN(y1) || isNaN(x2) || isNaN(y2)) return null
-  return [{ x: x1, y: y1 }, { x: x2, y: y2 }]
 }
 
 // ─── Splitter 拖拽 ───────────────────────────────────────────────────────────
