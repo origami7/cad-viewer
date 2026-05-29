@@ -17,16 +17,6 @@ export interface QtoCardData {
   subtitle?: string
 }
 
-/** BIM 模型卡片数据 */
-export interface BimCardData {
-  /** 卡片标题 */
-  title: string
-  /** BIM 模型文件地址 */
-  bimUrl: string
-  /** 副标题 / 描述文本 */
-  subtitle?: string
-}
-
 /** text2sql 查询结果卡片数据 */
 export interface TableCardData {
   /** 报表名称 */
@@ -60,8 +50,6 @@ export interface ChatMessage {
   isStreaming?: boolean
   /** 工程量清单结果卡片（role='ai' 时使用） */
   qtoCard?: QtoCardData
-  /** BIM 模型结果卡片（role='ai' 时使用） */
-  bimCard?: BimCardData
   /** text2sql 查询结果卡片（role='ai' 时使用） */
   tableCard?: TableCardData
   /** 风险报告卡片（role='ai' 时使用） */

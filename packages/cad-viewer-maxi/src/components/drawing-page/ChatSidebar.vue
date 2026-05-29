@@ -16,7 +16,7 @@
         >
           <MessageBubble :msg="msg">
             <!-- AI 进度消息：总览表 + 日志流 -->
-            <template v-if="msg.role === 'ai' && msg.isProgress && !msg.qtoCard && !msg.bimCard" #progress>
+            <template v-if="msg.role === 'ai' && msg.isProgress && !msg.qtoCard" #progress>
               <ProgressOverviewTable
                 :rows="resolvedRows"
                 :overall-percentage="overallPercentage"
@@ -36,15 +36,6 @@
                 :title="msg.qtoCard!.title"
                 :subtitle="msg.qtoCard!.subtitle"
                 @click="emit('open-excel', msg.qtoCard!.excelUrl, msg.qtoCard!.title)"
-              />
-            </template>
-
-            <!-- AI BIM 模型卡片 -->
-            <template v-if="msg.role === 'ai' && msg.bimCard" #bim-card>
-              <BimCard
-                :title="msg.bimCard!.title"
-                :subtitle="msg.bimCard!.subtitle"
-                @click="handleOpenBim"
               />
             </template>
 
@@ -73,10 +64,8 @@
         <QuickActionsCapsules
           :all-steps-completed="allStepsCompleted"
           :generating-bill="generatingBill"
-          :generating-bim="generatingBim"
           @ai-fix="emit('ai-fix')"
           @export-bill="emit('export-bill')"
-          @export-bim="emit('export-bim')"
           @open-ifc-viewer="emit('open-ifc-viewer')"
         />
         <ChatInputSection
@@ -108,7 +97,6 @@ import {
   ProgressOverviewTable,
   LogStream,
   QtoCard,
-  BimCard,
   TableCard,
   RiskCard,
   MessageBubble,
@@ -138,8 +126,6 @@ const props = defineProps<{
   inputText: string
   chatMode: ChatMode
   generatingBill: boolean
-  generatingBim: boolean
-  bimUrl?: string | null
   placeholder?: string
   projectId: number
 }>()
@@ -150,11 +136,9 @@ const emit = defineEmits<{
   'update:inputText': [value: string]
   'ai-fix': []
   'export-bill': []
-  'export-bim': []
   'task-complete': []
   'update:chatMode': [mode: ChatMode]
   'open-excel': [url: string, title?: string]
-  'open-bim': [payload: { projectId: number | null; ifcUrl: string | null }]
   'open-ifc-viewer': []
   'open-table': [card: TableCardData]
 }>()
@@ -197,12 +181,6 @@ const riskModalVisible = ref(false)
 
 function openRiskReport() {
   riskModalVisible.value = true
-}
-
-// ─── BIM 卡片 ───────────────────────────────────────────────────────────────
-
-function handleOpenBim() {
-  emit('open-bim', { projectId: null, ifcUrl: props.bimUrl ?? null })
 }
 
 // ─── 自动滚动 ───────────────────────────────────────────────────────────────

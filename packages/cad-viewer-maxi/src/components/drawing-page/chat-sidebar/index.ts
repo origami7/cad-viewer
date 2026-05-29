@@ -1,7 +1,6 @@
 export { default as ProgressOverviewTable } from './ProgressOverviewTable.vue'
 export { default as LogStream } from './LogStream.vue'
 export { default as QtoCard } from './QtoCard.vue'
-export { default as BimCard } from './BimCard.vue'
 export { default as TableCard } from './TableCard.vue'
 export { default as RiskCard } from './RiskCard.vue'
 export { default as MessageBubble } from './MessageBubble.vue'

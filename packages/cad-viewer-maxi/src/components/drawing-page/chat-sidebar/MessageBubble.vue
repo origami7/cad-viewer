@@ -14,7 +14,7 @@
     </template>
 
     <!-- ── AI 进度消息 ─────────────────────────────────────────────────── -->
-    <template v-else-if="msg.role === 'ai' && msg.isProgress && !msg.qtoCard && !msg.bimCard">
+    <template v-else-if="msg.role === 'ai' && msg.isProgress && !msg.qtoCard">
       <!-- 引导文案 -->
       <div class="message-bubble ai-bubble">
         {{ msg.text || '正在进行工程量计算，请稍候...' }}
@@ -28,18 +28,13 @@
       <slot name="qto-card" />
     </template>
 
-    <!-- ── AI BIM 模型卡片 ────────────────────────────────────────────── -->
-    <template v-else-if="msg.role === 'ai' && msg.bimCard">
-      <slot name="bim-card" />
-    </template>
-
     <!-- ── AI text2sql 表格结果卡片 ──────────────────────────────────── -->
     <template v-else-if="msg.role === 'ai' && msg.tableCard">
       <slot name="table-card" />
     </template>
 
     <!-- ── AI 普通文字消息 / 流式消息 ──────────────────────────────── -->
-    <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard && !msg.riskCard">
+    <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.riskCard">
       <div class="message-bubble ai-bubble">
         {{ msg.text }}
       </div>

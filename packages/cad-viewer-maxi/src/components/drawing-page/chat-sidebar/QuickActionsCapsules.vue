@@ -14,15 +14,6 @@
       <el-icon v-else class="is-loading"><Loading /></el-icon>
     </button>
     <button
-      class="capsule-btn capsule-btn--bim"
-      :disabled="!allStepsCompleted || generatingBim"
-      @click="emit('export-bim')"
-    >
-      <span>{{ generatingBim ? '正在生成BIM模型...' : '生成BIM模型' }}</span>
-      <el-icon v-if="!generatingBim"><ArrowRight /></el-icon>
-      <el-icon v-else class="is-loading"><Loading /></el-icon>
-    </button>
-    <button
       class="capsule-btn capsule-btn--ifc"
       :disabled="!allStepsCompleted"
       @click="emit('open-ifc-viewer')"
@@ -39,13 +30,11 @@ import { ArrowRight, Loading } from '@element-plus/icons-vue'
 defineProps<{
   allStepsCompleted: boolean
   generatingBill: boolean
-  generatingBim: boolean
 }>()
 
 const emit = defineEmits<{
   'ai-fix': []
   'export-bill': []
-  'export-bim': []
   'open-ifc-viewer': []
 }>()
 </script>

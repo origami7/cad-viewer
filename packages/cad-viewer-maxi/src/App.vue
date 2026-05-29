@@ -27,7 +27,6 @@
             :file="store.selectedFile"
             @back="handleBack"
             @update:input-text="store.inputText = $event"
-            @open-bim="handleOpenBim"
           />
         </div>
       </transition>
@@ -52,7 +51,6 @@
             :file="store.selectedFile"
             @back="handleBack"
             @update:input-text="store.inputText = $event"
-            @open-bim="handleOpenBim"
           />
         </div>
       </template>
@@ -60,14 +58,6 @@
 
     <!-- Login Modal -->
     <LoginModal v-model:visible="loginModalVisible" />
-
-    <!-- BIM 查看器弹窗 -->
-    <BimViewerModal
-      v-if="bimModalVisible"
-      :project-id="bimProjectId"
-      :ifc-url="bimIfcUrl"
-      @close="closeBimModal"
-    />
   </div>
 </template>
 
@@ -77,7 +67,6 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { createProject } from './api/project'
-import BimViewerModal from './components/bim-viewer/BimViewerModal.vue'
 import Mainsidebar from './components/front-page/Mainsidebar.vue'
 import LoginModal from './components/front-page/Modals/LoginModal.vue'
 import { useConversations } from './composables/front-page/useConversations'
@@ -99,23 +88,6 @@ const mainsidebarRef = ref<InstanceType<typeof Mainsidebar> | null>(null)
 // ─── 历史项目加载状态 ──────────────────────────────────────────────────────────────
 /** 正在从历史记录拉取图纸文件 */
 const historyLoading = ref(false)
-
-// ─── BIM 弹窗状态 ──────────────────────────────────────────────────────────────
-const bimModalVisible = ref(false)
-const bimProjectId = ref<number | null>(null)
-const bimIfcUrl = ref<string | null>(null)
-
-const openBimModal = (projectId: number | null, ifcUrl: string | null) => {
-  bimProjectId.value = projectId
-  bimIfcUrl.value = ifcUrl
-  bimModalVisible.value = true
-}
-
-const closeBimModal = () => {
-  bimModalVisible.value = false
-  bimProjectId.value = null
-  bimIfcUrl.value = null
-}
 
 // ─── 知识问答对话状态（跨 Mainsidebar / QaFrontpage 共享） ──────────────────────
 const qaConversations = useConversations()
@@ -220,10 +192,6 @@ const handleBack = () => {
   store.projectName = ''
   store.ifcUrl = null
   handleRefreshProjectList()
-}
-
-const handleOpenBim = ({ projectId, ifcUrl }: { projectId: number | null; ifcUrl: string | null }) => {
-  openBimModal(projectId, ifcUrl)
 }
 
 const handleRefreshProjectList = () => {
