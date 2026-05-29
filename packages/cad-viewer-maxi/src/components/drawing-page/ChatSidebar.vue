@@ -48,14 +48,6 @@
               />
             </template>
 
-            <!-- AI 风险报告卡片 -->
-            <template v-if="msg.role === 'ai' && msg.riskCard" #risk-card>
-              <RiskCard
-                :title="msg.riskCard!.title"
-                :subtitle="msg.riskCard!.subtitle"
-              />
-            </template>
-
             <!-- AI BIM 模型卡片 -->
             <template v-if="msg.role === 'ai' && msg.bimCard" #bim-card>
               <BimCard
@@ -102,7 +94,6 @@ import {
   LogStream,
   QtoCard,
   TableCard,
-  RiskCard,
   BimCard,
   MessageBubble,
   QuickActionsCapsules,

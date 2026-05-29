@@ -34,7 +34,7 @@
     </template>
 
     <!-- ── AI 普通文字消息 / 流式消息 ──────────────────────────────── -->
-    <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.riskCard && !msg.bimCard">
+    <template v-else-if="msg.role === 'ai' && !msg.isProgress && !msg.qtoCard && !msg.bimCard">
       <div class="message-bubble ai-bubble">
         {{ msg.text }}
       </div>
@@ -50,10 +50,6 @@
       <slot name="bim-card" />
     </template>
 
-    <!-- ── AI 风险报告卡片 ─────────────────────────────────────────── -->
-    <template v-else-if="msg.role === 'ai' && msg.riskCard">
-      <slot name="risk-card" />
-    </template>
   </div>
 </template>
 

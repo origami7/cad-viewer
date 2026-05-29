@@ -31,14 +31,6 @@ export interface TableCardData {
   type: 1 | 2
 }
 
-/** 风险报告卡片数据 */
-export interface RiskCardData {
-  /** 卡片标题 */
-  title: string
-  /** 副标题 / 描述文本 */
-  subtitle?: string
-}
-
 /** BIM 模型卡片数据 */
 export interface BimCardData {
   /** 卡片标题（项目名称） */
@@ -64,8 +56,6 @@ export interface ChatMessage {
   qtoCard?: QtoCardData
   /** text2sql 查询结果卡片（role='ai' 时使用） */
   tableCard?: TableCardData
-  /** 风险报告卡片（role='ai' 时使用） */
-  riskCard?: RiskCardData
   /** BIM 模型卡片（role='ai' 时使用） */
   bimCard?: BimCardData
 }
