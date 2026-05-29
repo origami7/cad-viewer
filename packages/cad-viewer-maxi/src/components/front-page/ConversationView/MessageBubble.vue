@@ -19,13 +19,15 @@
         <span class="dot" />
         <span class="dot" />
       </div>
-      <div v-else class="bubble-text" v-html="renderedContent" />
+      <div v-else class="bubble-text markdown-body" v-html="renderedContent" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import MarkdownIt from 'markdown-it'
+import hljs from 'highlight.js'
 
 const props = defineProps<{
   role: 'user' | 'assistant'
@@ -35,13 +37,34 @@ const props = defineProps<{
 
 const isLoading = computed(() => props.isLoading ?? false)
 
-const renderedContent = computed(() =>
-  props.content
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br/>'),
-)
+const md = new MarkdownIt({
+  html: false,
+  linkify: true,
+  typographer: true,
+  breaks: true,
+  highlight(str: string, lang: string): string {
+    const language = lang && hljs.getLanguage(lang) ? lang : ''
+    try {
+      if (language) {
+        return (
+          `<pre class="hljs-code-block"><code class="hljs language-${language}">` +
+          hljs.highlight(str, { language, ignoreIllegals: true }).value +
+          `</code></pre>`
+        )
+      }
+      return (
+        `<pre class="hljs-code-block"><code class="hljs">` +
+        hljs.highlightAuto(str).value +
+        `</code></pre>`
+      )
+    }
+    catch {
+      return `<pre class="hljs-code-block"><code>${str}</code></pre>`
+    }
+  },
+})
+
+const renderedContent = computed(() => md.render(props.content))
 </script>
 
 <style scoped>
@@ -145,5 +168,169 @@ const renderedContent = computed(() =>
 @keyframes typing-bounce {
   0%, 60%, 100% { transform: translateY(0); }
   30% { transform: translateY(-5px); }
+}
+
+/* ── Markdown body styles ────────────────────────────────────── */
+
+.markdown-body :deep(p) {
+  margin: 0 0 8px;
+}
+.markdown-body :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.markdown-body :deep(code) {
+  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  font-size: 0.875em;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+/* inline code: user bubble uses light tint, assistant uses dark tint */
+.bubble-user .markdown-body :deep(code):not(pre code) {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: inherit;
+}
+
+.bubble-assistant .markdown-body :deep(code):not(pre code) {
+  background-color: #f0f2f5;
+  color: #c0392b;
+}
+
+/* code blocks */
+.bubble-user .markdown-body :deep(pre),
+.bubble-user .markdown-body :deep(.hljs-code-block) {
+  background-color: rgba(0, 0, 0, 0.2);
+  color: #e8e8e8;
+  overflow-x: auto;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.bubble-user .markdown-body :deep(.hljs-keyword),
+.bubble-user .markdown-body :deep(.hljs-built_in) {
+  color: #a8d8ff;
+}
+.bubble-user .markdown-body :deep(.hljs-string) {
+  color: #ffe082;
+}
+
+.bubble-assistant .markdown-body :deep(pre),
+.bubble-assistant .markdown-body :deep(.hljs-code-block) {
+  background-color: #1e1e1e;
+  color: #d4d4d4;
+  overflow-x: auto;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.bubble-assistant .markdown-body :deep(.hljs-keyword),
+.bubble-assistant .markdown-body :deep(.hljs-built_in) {
+  color: #569cd6;
+}
+.bubble-assistant .markdown-body :deep(.hljs-string) {
+  color: #ce9178;
+}
+
+/* hljs code element inside pre */
+.markdown-body :deep(pre code) {
+  display: block;
+  padding: 12px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.markdown-body :deep(ul),
+.markdown-body :deep(ol) {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+.markdown-body :deep(li) {
+  margin-bottom: 2px;
+}
+
+.markdown-body :deep(blockquote) {
+  margin: 8px 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border-left: 3px solid;
+}
+.bubble-user .markdown-body :deep(blockquote) {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.9);
+}
+.bubble-assistant .markdown-body :deep(blockquote) {
+  background-color: #f0f4ff;
+  border-color: #3761ff;
+  color: #374151;
+}
+
+.markdown-body :deep(table) {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.markdown-body :deep(th),
+.markdown-body :deep(td) {
+  border: 1px solid;
+  padding: 6px 10px;
+  text-align: left;
+}
+.bubble-user .markdown-body :deep(th),
+.bubble-user .markdown-body :deep(td) {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.bubble-assistant .markdown-body :deep(th),
+.bubble-assistant .markdown-body :deep(td) {
+  border-color: #e5e7eb;
+}
+.bubble-user .markdown-body :deep(th) {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+.bubble-assistant .markdown-body :deep(th) {
+  background-color: #f3f4f6;
+}
+
+.markdown-body :deep(a) {
+  text-decoration: underline;
+}
+.bubble-user .markdown-body :deep(a) {
+  color: #bfdbfe;
+}
+.bubble-assistant .markdown-body :deep(a) {
+  color: #3761ff;
+}
+
+.markdown-body :deep(hr) {
+  border: none;
+  border-top: 1px solid;
+  margin: 12px 0;
+}
+.bubble-user .markdown-body :deep(hr) {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.bubble-assistant .markdown-body :deep(hr) {
+  border-color: #e5e7eb;
+}
+
+.markdown-body :deep(h1),
+.markdown-body :deep(h2),
+.markdown-body :deep(h3),
+.markdown-body :deep(h4) {
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+.bubble-user .markdown-body :deep(h1),
+.bubble-user .markdown-body :deep(h2),
+.bubble-user .markdown-body :deep(h3),
+.bubble-user .markdown-body :deep(h4) {
+  color: #ffffff;
+}
+.bubble-assistant .markdown-body :deep(h1),
+.bubble-assistant .markdown-body :deep(h2),
+.bubble-assistant .markdown-body :deep(h3),
+.bubble-assistant .markdown-body :deep(h4) {
+  color: #111827;
 }
 </style>
