@@ -78,6 +78,7 @@
                     </el-button>
                   </template>
                 </ChatInputArea>
+                <p class="ai-disclaimer">内容由AI生成，请仔细甄别</p>
               </div>
             </div>
           </div>
@@ -276,5 +277,20 @@ async function handleNewChat() {
 .view-fade-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+/* AI disclaimer */
+.ai-disclaimer {
+  text-align: center;
+  font-size: 12px;
+  color: #999;
+  margin-top: 8px;
+  padding: 0 60px;
+}
+
+/* 限制 disclaimer 在 conversation 视图中的宽度并居中 */
+.conversation-input-section .ai-disclaimer {
+  max-width: 900px;
+  margin: 8px auto 0;
 }
 </style>
