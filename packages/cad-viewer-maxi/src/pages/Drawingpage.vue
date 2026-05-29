@@ -117,6 +117,7 @@ import {
   canvasAskApi,
   addDrawingProjectMessageApi,
 } from '../api/project'
+import { STEP_DEFINITIONS } from '../composables/drawing-page/useCalculationSteps'
 import { initializeLocale } from '../locale'
 import { store, user } from '../store'
 
@@ -344,32 +345,12 @@ let componentPollDone = false
 /** 工程量清单加载中（getComponent 轮询进行中） */
 const billLoading = ref(false)
 
-/** Fixed 5-step plan; rows appear even when not yet started */
-const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status'>[] = [
-  { id: 'drawing-pre',             name: '预处理',        timeWindow: 0, estimatedDuration: 20  },
-  { id: 'drawing-split',           name: '图纸划分',      timeWindow: 0, estimatedDuration: 120 },
-  { id: 'circuit_detection_node', name: '构件识别',      timeWindow: 0, estimatedDuration: 60  },
-  { id: 'inference-property',      name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
-  { id: 'other-component-complete',name: '其他构件生成',  timeWindow: 0, estimatedDuration: 120 },
-]
-
-/** 后端 node 值直接映射为前端 step id（一一对应） */
+/** 后端 node 值直接映射为前端 step id */
 const backendNodeToStepId: Record<string, string> = {
-  'drawing-pre':            'drawing-pre',
-  'drawing-split':         'drawing-split',
-  'circuit_detection_node':     'circuit_detection_node',
-  'inference-property':    'inference-property',
-  'other-component-complete': 'other-component-complete',
-}
-
-/** 将后端状态字符串转为前端 StepStatus */
-function backendStatusToStepStatus(backendStatus: string): StepStatus {
-  switch (backendStatus) {
-    case '1': return 'completed'
-    case '2': return 'running'
-    case '3': return 'failed'
-    default:  return 'pending'
-  }
+  'drawing-split':           'drawing-split',
+  'circuit_detection_node':  'circuit_detection_node',
+  'inference-property':      'inference-property',
+  'other-component-complete':'other-component-complete',
 }
 
 /** 后端状态字符串转百分比 */
@@ -379,6 +360,16 @@ function backendStatusToPercentage(backendStatus: string): number {
     case '2': return 0
     case '3': return 0
     default: return 0
+  }
+}
+
+/** 将后端状态字符串转为前端 StepStatus */
+function backendStatusToStepStatus(backendStatus: string): StepStatus {
+  switch (backendStatus) {
+    case '1': return 'completed'
+    case '2': return 'running'
+    case '3': return 'failed'
+    default:  return 'pending'
   }
 }
 
@@ -408,20 +399,18 @@ function abortPolling() {
  */
 /** 各步骤进行中的文案 */
 const STEP_LOG_MESSAGES: Record<string, string> = {
-  'drawing-pre':             '图纸预处理：正在进行图纸清洗、渲染、格式转化，请稍后',
   'drawing-split':           '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后',
-  'circuit_detection_node':     '构件识别：正在进行设备、管道、立管识别，请稍后',
-  'inference-property':     '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
-  'other-component-complete': '其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
+  'circuit_detection_node': '构件识别：正在进行设备、管道、立管识别，请稍后',
+  'inference-property':      '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
+  'other-component-complete':'其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
 }
 
 /** 各步骤完成时的成功文案 */
 const STEP_SUCCESS_MESSAGES: Record<string, string> = {
-  'drawing-pre':             '图纸预处理：图纸清洗、渲染、格式转换成功，下一步进行图纸划分。',
   'drawing-split':           '图纸划分：楼层信息读取成功，图纸分割和自动定位成功，下一步进行构件识别。',
-  'circuit_detection_node':     '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
-  'inference-property':     '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
-  'other-component-complete': '其他构件生成：管件、支架、套管等推理成功。',
+  'circuit_detection_node': '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
+  'inference-property':      '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
+  'other-component-complete':'其他构件生成：管件、支架、套管等推理成功。',
 }
 
 function applyStepUpdate(
