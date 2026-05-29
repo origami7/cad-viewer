@@ -14,9 +14,8 @@ import type { CalculationStep, StepStatus } from '@/types/chat-sidebar'
 const ANIM_TARGET = 90
 
 const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTime'>[] = [
-  { id: 'drawing-pre',              name: '预处理',         timeWindow: 0, estimatedDuration: 20  },
-  { id: 'drawing-split',            name: '图纸划分',        timeWindow: 0, estimatedDuration: 120 },
-  { id: 'circuit_detection_node',  name: '构件识别',        timeWindow: 0, estimatedDuration: 60  },
+  { id: 'drawing-split',            name: '预处理',         timeWindow: 0, estimatedDuration: 140 },
+  { id: 'circuit_detection_node',  name: '主体构件识别',     timeWindow: 0, estimatedDuration: 60  },
   { id: 'inference-property',       name: '属性规格推理',    timeWindow: 0, estimatedDuration: 120 },
   { id: 'other-component-complete', name: '其他构件生成',    timeWindow: 0, estimatedDuration: 120 },
 ]
@@ -63,9 +62,15 @@ export function useCalculationSteps(
 
   // ─── 合并行数据 ─────────────────────────────────────────────────────────────
 
+  // 预处理行监听 drawing-split 节点
+  const PRE_NODES = ['drawing-split']
+
   const resolvedRows = computed<CalculationStep[]>(() =>
     STEP_DEFINITIONS.map((def) => {
-      const live = liveSteps().find((s) => s.id === def.id)
+      const live =
+        def.id === 'drawing-pre'
+          ? liveSteps().find((s) => PRE_NODES.includes(s.id))
+          : liveSteps().find((s) => s.id === def.id)
       const base = live ?? { ...def, percentage: 0, status: 'pending' as StepStatus }
       if (base.status === 'running') {
         return { ...base, percentage: Math.round(_simProgress[def.id] ?? 0) }
