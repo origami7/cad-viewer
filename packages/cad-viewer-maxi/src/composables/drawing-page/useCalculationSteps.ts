@@ -44,7 +44,7 @@ export const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | '
     id: 2,
     name: '主体构件识别',
     timeWindow: 0,
-    estimatedDuration: 60,
+    estimatedDuration: 180,
     backendNodes: ['circuit_detection_node'],
   },
   {
@@ -58,7 +58,7 @@ export const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | '
     id: 4,
     name: '其他构件生成',
     timeWindow: 0,
-    estimatedDuration: 120,
+    estimatedDuration: 90,
     backendNodes: ['other-component-complete'],
   },
 ]

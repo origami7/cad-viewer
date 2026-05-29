@@ -91,12 +91,17 @@ export function useCalculationTask() {
 
   /**
    * 推进某个步骤下的子步骤序列：
-   * pending → running(1个) → completed → running(下一个) → ... → completed(全部)
-   * 最后一个子步骤保持 running，直到后端真正完成该步骤。
+   * pending → running → completed → running → ... → completed
+   * - 每个子步骤运行时长 = 步骤 estimatedDuration / 子步骤数量
+   * - 最后一个子步骤保持 running，等待后端信号（step completed）才标记完成
    */
   function advanceSubSteps(stepId: number) {
     const defs = SUB_STEP_DEFINITIONS[stepId]
     if (!defs || defs.length === 0) return
+
+    const stepDef = STEP_DEFINITIONS.find((s) => s.id === stepId)
+    const stepDuration = stepDef?.estimatedDuration ?? 0
+    const perStepDelay = defs.length > 1 ? stepDuration * 1000 / defs.length : stepDuration * 1000
 
     // 初始化子步骤状态（如果尚未初始化）
     if (!subStepStatusMap.value[stepId]) {
@@ -109,13 +114,15 @@ export function useCalculationTask() {
     const current = subStepStatusMap.value[stepId]
     const pending = defs.find((d) => current[d.id].status === 'pending')
     const running = defs.find((d) => current[d.id].status === 'running')
-    const isLast = running ? defs.indexOf(running) === defs.length - 1 : false
+    const runningIdx = running ? defs.indexOf(running) : -1
+    const isLastRunning = runningIdx === defs.length - 1
 
-    // 如果最后一个子步骤已经在 running，不再自动推进
-    if (isLast) return
+    // 如果最后一个子步骤已在 running，不再推进（等后端完成信号）
+    if (isLastRunning) return
 
-    // 找到一个 pending 的子步骤，改为 running
     if (pending) {
+      const isLastSubStep = defs.indexOf(pending) === defs.length - 1
+
       subStepStatusMap.value = {
         ...subStepStatusMap.value,
         [stepId]: {
@@ -124,19 +131,19 @@ export function useCalculationTask() {
         },
       }
 
-      // 随机 800~1500ms 后完成该子步骤（最后一个除外）
-      const delay = 800 + Math.random() * 700
+      // 最后一个子步骤不设定时器，等后端完成信号
+      if (isLastSubStep) return
+
       subStepTimers[stepId] = setTimeout(() => {
         subStepStatusMap.value = {
           ...subStepStatusMap.value,
           [stepId]: {
             ...subStepStatusMap.value[stepId],
-            [pending!.id]: { ...current[pending!.id], status: 'completed' },
+            [pending.id]: { ...current[pending.id], status: 'completed' },
           },
         }
-        // 继续推进下一个
         advanceSubSteps(stepId)
-      }, delay)
+      }, perStepDelay)
     }
   }
 
@@ -259,7 +266,20 @@ export function useCalculationTask() {
         }
       }
       else if (step.status === 'completed' && prevStatus !== 'completed') {
-        resetSubSteps(step.id)
+        // 将最后一个子步骤标记为 completed（其余已在之前完成）
+        const defs = SUB_STEP_DEFINITIONS[step.id]
+        if (defs && defs.length > 0) {
+          const lastId = defs[defs.length - 1].id
+          const current = subStepStatusMap.value[step.id] ?? {}
+          subStepStatusMap.value = {
+            ...subStepStatusMap.value,
+            [step.id]: {
+              ...current,
+              [lastId]: { ...current[lastId], status: 'completed' as const },
+            },
+          }
+        }
+        stopSubStepTimer(step.id)
         if (step.id === 1 && !canvasReadyCalled) {
           canvasReadyCalled = true
           _onCanvasReady?.()
