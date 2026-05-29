@@ -329,11 +329,11 @@ export interface ComponentDetailRequest {
   /** 楼层名称，必选，精确匹配 */
   floorName: string
   /** 楼栋名称，可选，精确匹配，如：`1#厂房` */
-  buildName?: string | null
-  componentName?: string | null
-  componentType?: string | null
-  specification?: string | null
-  material?: string | null
+  buildName?: string
+  componentName?: string
+  componentType?: string
+  specification?: string
+  material?: string
 }
 
 export interface GetComponentDetailResponse {

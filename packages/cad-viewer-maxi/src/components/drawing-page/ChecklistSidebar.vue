@@ -186,40 +186,6 @@
                 </tbody>
               </table>
 
-              <!-- 明细条目列表：点击可定位到 CAD 画布 -->
-              <template v-if="activeGroup && activeGroup.details && activeGroup.details.length > 0">
-                <div class="details-section-header">
-                  <span class="details-section-title">明细列表</span>
-                  <span class="details-section-count">{{ activeGroup.details.length }} 条</span>
-                </div>
-                <table class="details-table">
-                  <thead>
-                    <tr>
-                      <th class="col-detail-legend">图例</th>
-                      <th class="col-detail-amount">数量</th>
-                      <th class="col-detail-unit">单位</th>
-                      <th class="col-detail-location">位置</th>
-                      <th class="col-detail-height">高度</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="detail in activeGroup.details"
-                      :key="detail.id"
-                      :class="{ 'detail-row--active': activeDetailId === detail.id }"
-                      @click="selectDetail(detail)"
-                    >
-                      <td class="detail-cell-legend">
-                        <span class="detail-legend-tag">{{ detail.legend || '—' }}</span>
-                      </td>
-                      <td class="detail-cell-amount">{{ detail.amount }}</td>
-                      <td class="detail-cell-unit">{{ detail.unit || '—' }}</td>
-                      <td class="detail-cell-location">{{ detail.installationLocation || '—' }}</td>
-                      <td class="detail-cell-height">{{ detail.installationHeight || '—' }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </template>
             </div>
 
             <!-- 无选中节点时展示空状态 -->
@@ -251,15 +217,12 @@ import {
   Loading,
 } from '@element-plus/icons-vue'
 import { getComponentDetail } from '../../api/project'
-import type {
-  ComponentDetailDto,
-  ComponentDetailGroupResponse,
-} from '../../api/project'
+import type { ComponentDetailGroupResponse } from '../../api/project'
+import type { BillNode, PropertyItem } from '@/types/chat-sidebar'
 import { createLocationMarker, clearAllLocationMarkers, createLine, clearAllLines } from '../../composables/drawing-page'
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
 import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
 import { AcGeBox2d } from '@mlightcad/data-model'
-import type { BillNode, PropertyItem } from '@/types/chat-sidebar'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -281,8 +244,6 @@ const emit = defineEmits<{
   'update:collapsed': [value: boolean]
   /** 节点选中事件 — 将选中构件的图元 ID 或坐标传出，供父组件驱动 CAD 视图定位 */
   'node-select': [node: BillNode]
-  /** 构件明细条目选中事件 — 携带单条明细坐标，供 CAD 视图定位 */
-  'detail-select': [detail: ComponentDetailDto]
   /** AI 识别修改提示 */
   'ai-fix': []
 }>()
@@ -429,8 +390,6 @@ const detailLoading = ref(false)
 const detailError = ref<string | null>(null)
 /** 当前选中的分组 Tab 索引 */
 const activeGroupIndex = ref(0)
-/** 当前选中的明细行 ID */
-const activeDetailId = ref<string | null>(null)
 
 async function loadComponentDetail(node: BillNode) {
   console.log('3. 当前 projectId:', props.projectId)
@@ -455,14 +414,24 @@ async function loadComponentDetail(node: BillNode) {
   detailError.value = null
 
   try {
-    detailGroups.value = await getComponentDetail({
+    const req: Parameters<typeof getComponentDetail>[0] = {
       projectId: props.projectId,
       floorName,
-      componentName: (p['componentName'] as string | null) ?? node.name ?? null,
-      componentType: (p['componentType'] as string | null) ?? null,
-      specification: (p['specification'] as string) || (p['spec'] as string) || null,
-      material: (p['material'] as string) || null,
-    })
+    }
+
+    const componentName = (p['componentName'] as string) || node.name
+    if (componentName) req.componentName = componentName
+
+    const componentType = p['componentType'] as string | null
+    if (componentType) req.componentType = componentType
+
+    const specification = (p['specification'] as string) || (p['spec'] as string)
+    if (specification) req.specification = specification
+
+    const material = p['material'] as string | null
+    if (material) req.material = material
+
+    detailGroups.value = await getComponentDetail(req)
     console.log('-> 请求成功，返回数据:', detailGroups.value)
 
     // 加载完成后，将该叶子节点下所有 details 的坐标标注到画布
@@ -483,8 +452,6 @@ function selectNode(node: BillNode) {
   console.log('1. 选中的节点名:', node.name)
   console.log('2. 是否是叶子节点 (isLeaf):', node.isLeaf)
 
-  activeDetailId.value = null
-
   if (!node.isLeaf) {
     clearAllLocationMarkers()
     clearAllLines()
@@ -502,21 +469,39 @@ function selectNode(node: BillNode) {
   emit('node-select', node)
 }
 
-function selectDetail(detail: ComponentDetailDto) {
-  activeDetailId.value = detail.id
-  emit('detail-select', detail)
-}
-
 // ─── 构件属性表 ──────────────────────────────────────────────────────────────
 
 /** 各分组的 Tab 标签列表 */
-const groupTabs = computed<{ label: string; group: ComponentDetailGroupResponse }[]>(() =>
-  detailGroups.value.map((g) => {
+const groupTabs = computed<{ label: string; group: ComponentDetailGroupResponse }[]>(() => {
+  const groups = detailGroups.value
+  const labels = groups.map((g) => {
     const parts = [g.buildName, g.specification, g.material].filter(Boolean)
-    const label = parts.length > 0 ? parts.join(' / ') : g.componentName ?? '未命名'
+    let label: string
+    if (parts.length > 0) {
+      label = parts.join(' / ')
+    }
+    else if (g.componentName) {
+      label = g.componentName
+    }
+    else {
+      label = '未命名'
+    }
     return { label, group: g }
-  }),
-)
+  })
+
+  // 处理重复标签：记录出现次数，对重复项追加序号
+  const countMap = new Map<string, number>()
+  const result = labels.map(({ label, group }) => {
+    const seen = (countMap.get(label) ?? 0) + 1
+    countMap.set(label, seen)
+    if (seen > 1) {
+      label = `${label} (${seen})`
+    }
+    return { label, group }
+  })
+
+  return result
+})
 
 /** 当前选中分组 */
 const activeGroup = computed<ComponentDetailGroupResponse | null>(() =>
@@ -1284,105 +1269,4 @@ function onSearchInput() {
   background: #b0b0b0;
 }
 
-/* ── 明细列表 ─────────────────────────────────────────────────────────────── */
-.details-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px 4px;
-  border-top: 1px solid #f0f0f0;
-}
-
-.details-section-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: #555;
-}
-
-.details-section-count {
-  font-size: 11px;
-  color: #999;
-}
-
-.details-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  table-layout: fixed;
-}
-
-.details-table thead th {
-  position: sticky;
-  top: 0;
-  background: #fafafa;
-  font-size: 11px;
-  font-weight: 600;
-  color: #888;
-  padding: 5px 8px;
-  text-align: left;
-  border-bottom: 1px solid #f0f0f0;
-  z-index: 1;
-  letter-spacing: 0.2px;
-}
-
-.col-detail-legend { width: 30%; }
-.col-detail-amount { width: 16%; text-align: right; }
-.col-detail-unit  { width: 14%; text-align: center; }
-.col-detail-location { width: 22%; }
-.col-detail-height { width: 18%; }
-
-.details-table tbody tr {
-  cursor: pointer;
-  border-bottom: 1px solid #f7f7f7;
-  transition: background 0.12s;
-}
-
-.details-table tbody tr:hover {
-  background: #f0f5ff;
-}
-
-.details-table tbody tr.detail-row--active {
-  background: #e8efff;
-}
-
-.details-table tbody tr.detail-row--active:hover {
-  background: #dde5ff;
-}
-
-.details-table tbody td {
-  padding: 7px 6px;
-  vertical-align: middle;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.detail-legend-tag {
-  display: inline-block;
-  padding: 1px 6px;
-  background: #e8f0ff;
-  border: 1px solid #c3d4ff;
-  border-radius: 4px;
-  font-size: 11px;
-  color: #3761ff;
-  font-weight: 600;
-}
-
-.detail-cell-amount {
-  text-align: right;
-  font-weight: 600;
-  color: #3761ff;
-}
-
-.detail-cell-unit {
-  text-align: center;
-  color: #888;
-  font-size: 11px;
-}
-
-.detail-cell-location,
-.detail-cell-height {
-  color: #666;
-  font-size: 11px;
-}
 </style>
