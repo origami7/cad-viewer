@@ -10,6 +10,7 @@
       :input-text="inputText"
       :chat-mode="chatMode"
       :generating-bill="generatingBill"
+      :generating-bim="generatingBim"
       :project-id="store.projectId ?? 0"
       :placeholder="hasCompletedTask ? '输入查询内容，我会根据项目数据回答...' : '请输入你的工程算量需求...'"
       @back="handleBack"
@@ -17,8 +18,11 @@
       @update:input-text="inputText = $event"
       @update:chat-mode="chatMode = $event"
       @export-bill="handleExportBill"
+      @generate-bim="handleGenerateBim"
       @open-excel="modals.excel.open"
       @open-table="modals.table.open"
+      @open-bim-model="handleOpenBimModel"
+      @open-bim-report="handleOpenBimReport"
       @ai-fix="modals.risk.open"
       @task-complete="hasCompletedTask = true"
     />
@@ -120,6 +124,7 @@ import {
   useCalculationTask,
   useCalculationSteps,
   useQtoExport,
+  useBimExport,
 } from '../composables/drawing-page'
 import {
   getCanvas,
@@ -410,6 +415,7 @@ async function handleQaSend(question: string) {
 }
 
 const { generatingBill, startExport, abortQtoPoll } = useQtoExport()
+const { generatingBim, startBimExport, abortBimPoll } = useBimExport()
 
 /** 清单导出 */
 async function handleExportBill() {
@@ -425,6 +431,37 @@ async function handleExportBill() {
       qtoCard: payload,
     })
   })
+}
+
+/** BIM 模型导出 */
+async function handleGenerateBim() {
+  if (store.projectId === null) {
+    ElMessage.warning('项目 ID 不存在，无法生成BIM模型')
+    return
+  }
+
+  await startBimExport(store.projectId, (payload) => {
+    messages.value.push({
+      role: 'ai',
+      text: '',
+      bimCard: {
+        title: payload.title,
+        subtitle: payload.subtitle,
+        bimUrl: payload.bimUrl,
+        bimReportUrl: payload.bimReportUrl,
+      },
+    })
+  })
+}
+
+/** 打开 BIM 模型 */
+function handleOpenBimModel(url: string) {
+  window.open(url, '_blank')
+}
+
+/** 打开 BIM 报告 */
+function handleOpenBimReport(url: string) {
+  window.open(url, '_blank')
 }
 
 async function handleCanvasReady() {
@@ -500,6 +537,7 @@ function handleNodeSelect(node: BillNode) {
 onUnmounted(() => {
   abortPolling()
   abortQtoPoll()
+  abortBimPoll()
 })
 
 function handleDetailSelect(detail: ComponentDetailDto) {

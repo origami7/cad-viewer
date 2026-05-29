@@ -36,3 +36,6 @@ export * from './useCalculationTask'
 
 // 工程量清单导出轮询
 export * from './useQtoExport'
+
+// BIM模型生成轮询
+export * from './useBimExport'

@@ -39,6 +39,18 @@ export interface RiskCardData {
   subtitle?: string
 }
 
+/** BIM 模型卡片数据 */
+export interface BimCardData {
+  /** 卡片标题（项目名称） */
+  title: string
+  /** 副标题 / 描述文本 */
+  subtitle?: string
+  /** BIM 模型 URL */
+  bimUrl: string | null
+  /** BIM 报告 URL */
+  bimReportUrl: string | null
+}
+
 /** 聊天气泡消息 */
 export interface ChatMessage {
   role: MessageRole
@@ -54,6 +66,8 @@ export interface ChatMessage {
   tableCard?: TableCardData
   /** 风险报告卡片（role='ai' 时使用） */
   riskCard?: RiskCardData
+  /** BIM 模型卡片（role='ai' 时使用） */
+  bimCard?: BimCardData
 }
 
 // ─── Calculation Step ────────────────────────────────────────────────────────

@@ -55,6 +55,18 @@
                 :subtitle="msg.riskCard!.subtitle"
               />
             </template>
+
+            <!-- AI BIM 模型卡片 -->
+            <template v-if="msg.role === 'ai' && msg.bimCard" #bim-card>
+              <BimCard
+                :title="msg.bimCard!.title"
+                :subtitle="msg.bimCard!.subtitle"
+                :bim-url="msg.bimCard!.bimUrl"
+                :bim-report-url="msg.bimCard!.bimReportUrl"
+                @view-model="emit('open-bim-model', msg.bimCard!.bimUrl!)"
+                @view-report="emit('open-bim-report', msg.bimCard!.bimReportUrl!)"
+              />
+            </template>
           </MessageBubble>
         </div>
       </div>
@@ -63,7 +75,9 @@
         <QuickActionsCapsules
           :all-steps-completed="allStepsCompleted"
           :generating-bill="generatingBill"
+          :generating-bim="generatingBim"
           @export-bill="emit('export-bill')"
+          @generate-bim="emit('generate-bim')"
         />
         <ChatInputSection
           :model-value="inputText"
@@ -89,6 +103,7 @@ import {
   QtoCard,
   TableCard,
   RiskCard,
+  BimCard,
   MessageBubble,
   QuickActionsCapsules,
   ChatInputSection,
@@ -119,6 +134,7 @@ const props = defineProps<{
   inputText: string
   chatMode: ChatMode
   generatingBill: boolean
+  generatingBim: boolean
   placeholder?: string
   projectId: number
   /** 后端节点状态映射，供步骤状态推导 */
@@ -130,10 +146,13 @@ const emit = defineEmits<{
   'send': []
   'update:inputText': [value: string]
   'export-bill': []
+  'generate-bim': []
   'task-complete': []
   'update:chatMode': [mode: ChatMode]
   'open-excel': [url: string, title?: string]
   'open-table': [card: TableCardData]
+  'open-bim-model': [url: string]
+  'open-bim-report': [url: string]
 }>()
 
 // ─── Composable: 拖拽宽度 ────────────────────────────────────────────────────

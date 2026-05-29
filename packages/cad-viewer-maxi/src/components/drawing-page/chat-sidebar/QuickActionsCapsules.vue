@@ -9,6 +9,15 @@
       <el-icon v-if="!generatingBill"><ArrowRight /></el-icon>
       <el-icon v-else class="is-loading"><Loading /></el-icon>
     </button>
+    <button
+      class="capsule-btn"
+      :disabled="!allStepsCompleted || generatingBim"
+      @click="emit('generate-bim')"
+    >
+      <span>{{ generatingBim ? '正在生成BIM模型...' : '生成BIM模型' }}</span>
+      <el-icon v-if="!generatingBim"><ArrowRight /></el-icon>
+      <el-icon v-else class="is-loading"><Loading /></el-icon>
+    </button>
   </div>
 </template>
 
@@ -18,10 +27,12 @@ import { ArrowRight, Loading } from '@element-plus/icons-vue'
 defineProps<{
   allStepsCompleted: boolean
   generatingBill: boolean
+  generatingBim: boolean
 }>()
 
 const emit = defineEmits<{
   'export-bill': []
+  'generate-bim': []
 }>()
 </script>
 
