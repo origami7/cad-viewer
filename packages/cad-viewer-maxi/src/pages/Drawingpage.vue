@@ -91,7 +91,7 @@ import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
 import ChecklistSidebar from '../components/drawing-page/ChecklistSidebar.vue'
 import ExcelViewerModal from '../components/drawing-page/ExcelViewerModal.vue'
 import TableViewerModal from '../components/drawing-page/TableViewerModal.vue'
-import IfcViewerModal from '../components/bim-viewer/IfcViewerModal.vue'
+import IfcViewerModal from '../components/drawing-page/IfcViewerModal.vue'
 import RiskReportModal from '../components/drawing-page/RiskReportModal.vue'
 import type {
   BillNode,
