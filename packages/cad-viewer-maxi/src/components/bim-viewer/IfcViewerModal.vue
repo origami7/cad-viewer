@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, computed, watch, onMounted } from 'vue'
+import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getFloorList } from '@/api/floor'
 import type { FloorRecord } from '@/api/floor'
@@ -13,6 +13,7 @@ interface TreeNode {
   children?: TreeNode[]
   floorId?: number
   floorRecord?: FloorRecord
+  isFloorSelectable?: boolean
 }
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
@@ -32,6 +33,8 @@ const emit = defineEmits<{
 const loading = ref(false)
 const treeData = shallowRef<TreeNode[]>([])
 const selectedFloorId = ref<number | null>(null)
+const isPolling = ref(false)
+let pollTimer: ReturnType<typeof setTimeout> | null = null
 
 const confirmDisabled = computed(() => selectedFloorId.value === null)
 
@@ -44,9 +47,18 @@ async function loadFloors() {
     const data = await getFloorList({ projectId: props.projectId, pageSize: 999 })
     if (!data?.records?.length) {
       treeData.value = []
+      startPolling()
       return
     }
     treeData.value = buildTree(data.records)
+    const hasSelectable = treeData.value.some(b =>
+      b.children?.some(s =>
+        s.children?.some(f => f.isFloorSelectable)
+      )
+    )
+    if (!hasSelectable) {
+      startPolling()
+    }
   }
   catch (err) {
     ElMessage.error(err instanceof Error ? err.message : '加载楼层数据失败')
@@ -93,6 +105,7 @@ function buildTree(records: FloorRecord[]): TreeNode[] {
               level: 'floor' as const,
               floorId: rec.id,
               floorRecord: rec,
+              isFloorSelectable: !!(rec.ifcWaterJson || rec.ifcElectricJson || rec.ifcSomokeJson),
             })),
         })),
     }))
@@ -100,9 +113,9 @@ function buildTree(records: FloorRecord[]): TreeNode[] {
 
 function inferSystems(rec: FloorRecord): string[] {
   const systems: string[] = []
-  if (rec.ifcWater || rec.ifcWaterJson) systems.push('消火栓系统')
-  if (rec.ifcElectric || rec.ifcElectricJson) systems.push('电气系统')
-  if (rec.ifcSomoke || rec.ifcSomokeJson) systems.push('气体灭火系统')
+  if (rec.ifcWater || rec.ifcWaterJson) systems.push('水系统')
+  if (rec.ifcElectric || rec.ifcElectricJson) systems.push('电系统')
+  if (rec.ifcSomoke || rec.ifcSomokeJson) systems.push('烟系统')
   if (systems.length === 0) systems.push('喷淋系统')
   return systems
 }
@@ -134,6 +147,25 @@ function findFloorNode(nodes: TreeNode[], id: number): TreeNode | null {
   }
   return null
 }
+
+function startPolling() {
+  isPolling.value = true
+  pollTimer = setTimeout(() => {
+    loadFloors()
+  }, 3000)
+}
+
+function stopPolling() {
+  isPolling.value = false
+  if (pollTimer !== null) {
+    clearTimeout(pollTimer)
+    pollTimer = null
+  }
+}
+
+onBeforeUnmount(() => {
+  stopPolling()
+})
 
 // ─── Watch: open / reload ────────────────────────────────────────────────────
 
@@ -206,15 +238,19 @@ onMounted(() => {
                               <!-- Floor -->
                               <li
                                 class="tree-item tree-item--floor"
-                                :class="{ 'tree-item--selected': selectedFloorId === floor.floorId }"
+                                :class="{
+                                  'tree-item--selected': selectedFloorId === floor.floorId,
+                                  'tree-item--disabled': !floor.isFloorSelectable
+                                }"
                               >
                                 <label class="floor-option">
                                   <span
                                     class="radio-custom"
                                     :class="{ 'radio-custom--checked': selectedFloorId === floor.floorId }"
-                                    @click="onSelectFloor(floor.floorId!)"
+                                    @click.stop="floor.isFloorSelectable ? onSelectFloor(floor.floorId!) : ElMessage.warning('该楼层数据正在生成中，请稍候')"
                                   />
                                   <span class="floor-name">{{ floor.name }}</span>
+                                  <span v-if="!floor.isFloorSelectable" class="floor-badge">生成中</span>
                                 </label>
                               </li>
                             </template>
@@ -229,7 +265,8 @@ onMounted(() => {
 
             <!-- Hint -->
             <p class="hint-text">
-              目前仅支持单楼层三维模型的查看，请选择楼层后点击确认
+              <span v-if="isPolling">楼层数据生成中，3秒后自动刷新...</span>
+              <span v-else>目前仅支持单楼层三维模型的查看，请选择楼层后点击确认</span>
             </p>
           </div>
 
@@ -390,6 +427,11 @@ onMounted(() => {
   cursor: pointer;
 }
 
+.tree-item--floor.tree-item--disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .tree-item--floor .tree-label {
   padding: 0.5rem 1rem;
 }
@@ -419,6 +461,16 @@ onMounted(() => {
 .floor-name {
   font-size: 0.875rem;
   color: #374151;
+}
+
+.floor-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background-color: #fef3c7;
+  color: #d97706;
 }
 
 .radio-custom {
