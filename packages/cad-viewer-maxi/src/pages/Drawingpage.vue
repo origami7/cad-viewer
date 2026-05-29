@@ -15,10 +15,10 @@
       @update:input-text="inputText = $event"
       @update:chat-mode="chatMode = $event"
       @export-bill="handleExportBill"
-      @open-excel="openExcelViewer"
-      @open-ifc-viewer="openIfcViewer"
-      @open-table="openTableViewer"
-      @ai-fix="openRiskReport"
+      @open-excel="modals.excel.open"
+      @open-ifc-viewer="modals.ifc.open"
+      @open-table="modals.table.open"
+      @ai-fix="modals.risk.open"
       @task-complete="hasCompletedTask = true"
     />
 
@@ -45,32 +45,32 @@
 
     <!-- Excel 查看弹窗（叠加在 CAD 上方） -->
     <ExcelViewerModal
-      v-if="excelViewerVisible"
-      :excel-url="excelViewerUrl"
-      :title="excelViewerTitle"
-      @close="closeExcelViewer"
+      v-if="modals.excel.visible.value"
+      :excel-url="modals.excel.url.value"
+      :title="modals.excel.title.value"
+      @close="modals.excel.close"
     />
 
     <!-- text2sql 表格结果弹窗 -->
     <TableViewerModal
-      v-if="tableViewerVisible && tableViewerData"
-      :data="tableViewerData!"
-      @close="closeTableViewer"
+      v-if="modals.table.visible.value && modals.table.data.value"
+      :data="modals.table.data.value"
+      @close="modals.table.close"
     />
 
     <!-- IFC 楼层选择弹窗 -->
     <IfcViewerModal
-      v-if="ifcViewerVisible"
-      v-model="ifcViewerVisible"
+      v-if="modals.ifc.visible.value"
+      v-model="modals.ifc.visible.value"
       :project-id="store.projectId ?? 0"
-      @confirm="openIfcViewerWithFloor"
+      @confirm="(floor: import('../api/floor').FloorRecord) => modals.ifc.openWithFloor(floor, store.projectId ?? 0)"
     />
 
     <!-- AI 识别修改提示 — 风险报告弹窗 -->
     <RiskReportModal
-      v-if="riskModalVisible"
+      v-if="modals.risk.visible.value"
       :project-id="store.projectId ?? 0"
-      @close="riskModalVisible = false"
+      @close="modals.risk.visible.value = false"
     />
   </div>
 </template>
@@ -87,6 +87,7 @@ import { ElMessage } from 'element-plus'
 import { onUnmounted, ref } from 'vue'
 import { AcApQuitCmd } from '../commands'
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
+import { useDrawingModals } from '@/composables/drawing-page'
 import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
 import ChecklistSidebar, {
   type BillNode,
@@ -100,7 +101,6 @@ import type {
   ChatMessage,
   StepStatus,
   SubTaskLog,
-  TableCardData,
   ChatMode,
 } from '@/types/chat-sidebar'
 import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../api/project'
@@ -142,21 +142,8 @@ let qtoPollTimer: ReturnType<typeof setTimeout> | null = null
 /** 正在生成 BIM 模型（按钮 loading + 轮询中） */
 const generatingBill = ref(false)
 
-// ─── Excel 查看弹窗状态 ─────────────────────────────────────────────────
-const excelViewerVisible = ref(false)
-const excelViewerUrl = ref('')
-const excelViewerTitle = ref('')
-
-// ─── 表格查看弹窗状态 ─────────────────────────────────────────────────
-const tableViewerVisible = ref(false)
-const tableViewerData = ref<{
-  reportName: string
-  columns: string[]
-  rows: Record<string, unknown>[]
-  total: number
-  type: 1 | 2
-} | null>(null)
-const riskModalVisible = ref(false)
+// ─── 弹窗状态 ──────────────────────────────────────────────────────────
+const modals = useDrawingModals()
 
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
 /** 首次计量任务是否已完成，完成后后续发送走 text2sql 对话流程 */
@@ -167,51 +154,6 @@ const chatMode = ref<ChatMode>('qa')
 
 /** 图纸问答多轮会话 ID（buzTaskId），由后端自动生成时返回 */
 const buzTaskId = ref<string | null>(null)
-
-function openExcelViewer(url: string, title?: string) {
-  excelViewerUrl.value = url
-  excelViewerTitle.value = title ?? '工程量清单'
-  excelViewerVisible.value = true
-}
-
-function closeExcelViewer() {
-  excelViewerVisible.value = false
-  excelViewerUrl.value = ''
-  excelViewerTitle.value = ''
-}
-
-function openTableViewer(card: TableCardData) {
-  tableViewerData.value = {
-    reportName: card.reportName,
-    columns: card.columns,
-    total: card.total,
-    rows: card.rows,
-    type: card.type,
-  }
-  tableViewerVisible.value = true
-}
-
-function closeTableViewer() {
-  tableViewerVisible.value = false
-  tableViewerData.value = null
-}
-
-function openRiskReport() {
-  riskModalVisible.value = true
-}
-
-// ─── IFC 楼层选择 & BIM 三维查看弹窗状态 ───────────────────────────────────
-const ifcViewerVisible = ref(false)
-
-function openIfcViewer() {
-  ifcViewerVisible.value = true
-}
-
-function openIfcViewerWithFloor(floorRecord: import('../api/floor').FloorRecord) {
-  ifcViewerVisible.value = false
-  const url = `http://192.168.31.203:5714/?projectId=${store.projectId}&floorId=${floorRecord.id}`
-  window.open(url, '_blank')
-}
 
 // ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
 const billTree = ref<BillNode[]>([])

@@ -53,7 +53,7 @@
               <RiskCard
                 :title="msg.riskCard!.title"
                 :subtitle="msg.riskCard!.subtitle"
-                @click="openRiskReport"
+                @click="emit('ai-fix')"
               />
             </template>
           </MessageBubble>
@@ -78,21 +78,14 @@
         />
       </div>
 
-      <div class="resize-handle" @mousedown.prevent="onResizeStart" />
+          <div class="resize-handle" @mousedown.prevent="onResizeStart" />
     </div>
-
-    <RiskReportModal
-      v-if="riskModalVisible"
-      :project-id="projectId"
-      @close="riskModalVisible = false"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
 import { Back } from '@element-plus/icons-vue'
-import RiskReportModal from './RiskReportModal.vue'
 import {
   ProgressOverviewTable,
   LogStream,
@@ -174,14 +167,6 @@ const { initLogs, stepLogGroups } = useLogGroups(
 // ─── Composable: 展开状态 ────────────────────────────────────────────────────
 
 const { expandedSteps, toggleStep } = useExpandedSteps(() => resolvedRows.value)
-
-// ─── 风险报告弹窗 ───────────────────────────────────────────────────────────
-
-const riskModalVisible = ref(false)
-
-function openRiskReport() {
-  riskModalVisible.value = true
-}
 
 // ─── 自动滚动 ───────────────────────────────────────────────────────────────
 
