@@ -261,34 +261,9 @@ import { createLocationMarker, clearAllLocationMarkers, createLine, clearAllLine
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
 import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
 import { AcGeBox2d } from '@mlightcad/data-model'
+import type { BillNode, PropertyItem } from '@/types/chat-sidebar'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-export interface BillNode {
-  id: string
-  name: string
-  quantity?: number
-  unit?: string
-  /** 层级深度，从 0 开始 */
-  level: number
-  isLeaf: boolean
-  /** 扁平列表中的索引，用于搜索定位 */
-  flatIndex?: number
-  /** 关联的图元信息（由父组件补充） */
-  elementId?: string
-  coordinates?: { x: number; y: number }
-  /** 构件条数 */
-  count?: number
-  /** 额外属性，展开后传给构件属性面板 */
-  properties?: Record<string, string | number | boolean>
-  children?: BillNode[]
-}
-
-export interface PropertyItem {
-  key: string
-  value: string | number | boolean
-  highlight?: boolean
-}
 
 // ─── Props & Emits ────────────────────────────────────────────────────────────
 

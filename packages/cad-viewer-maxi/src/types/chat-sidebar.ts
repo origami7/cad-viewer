@@ -102,3 +102,33 @@ export interface QASource {
   docId?: string
   task_id?: string
 }
+
+// ─── Bill Tree Node ────────────────────────────────────────────────────────────
+
+/** 工程量清单树节点（用于 ChecklistSidebar 和算量流程） */
+export interface BillNode {
+  id: string
+  name: string
+  quantity?: number
+  unit?: string
+  /** 层级深度，从 0 开始 */
+  level: number
+  isLeaf: boolean
+  /** 扁平列表中的索引，用于搜索定位 */
+  flatIndex?: number
+  /** 关联的图元信息 */
+  elementId?: string
+  coordinates?: { x: number; y: number }
+  /** 构件条数 */
+  count?: number
+  /** 额外属性 */
+  properties?: Record<string, string | number | boolean>
+  children?: BillNode[]
+}
+
+/** 属性面板条目 */
+export interface PropertyItem {
+  key: string
+  value: string | number | boolean
+  highlight?: boolean
+}

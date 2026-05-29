@@ -87,38 +87,32 @@ import { ElMessage } from 'element-plus'
 import { onUnmounted, ref } from 'vue'
 import { AcApQuitCmd } from '../commands'
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
-import { useDrawingModals } from '@/composables/drawing-page'
 import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
-import ChecklistSidebar, {
-  type BillNode,
-} from '../components/drawing-page/ChecklistSidebar.vue'
+import ChecklistSidebar from '../components/drawing-page/ChecklistSidebar.vue'
 import ExcelViewerModal from '../components/drawing-page/ExcelViewerModal.vue'
 import TableViewerModal from '../components/drawing-page/TableViewerModal.vue'
 import IfcViewerModal from '../components/bim-viewer/IfcViewerModal.vue'
 import RiskReportModal from '../components/drawing-page/RiskReportModal.vue'
 import type {
-  CalculationStep,
+  BillNode,
   ChatMessage,
-  StepStatus,
-  SubTaskLog,
   ChatMode,
 } from '@/types/chat-sidebar'
 import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../api/project'
 import {
   createBBox,
   clearAllBBoxes,
+  useDrawingModals,
+  useCalculationTask,
+  useQtoExport,
 } from '../composables/drawing-page'
 import {
   getCanvas,
-  getComponent,
-  getProjectDetails,
-  qtoCreate,
-  qtoQuery,
   getResultApi,
   canvasAskApi,
   addDrawingProjectMessageApi,
+  getComponent,
 } from '../api/project'
-import { STEP_DEFINITIONS } from '../composables/drawing-page/useCalculationSteps'
 import { initializeLocale } from '../locale'
 import { store, user } from '../store'
 
@@ -134,19 +128,23 @@ const sidebarCollapsed = ref(false)
 
 const inputText = ref('')
 
-// ─── 工程量清单生成状态 ─────────────────────────────────────────────────
-/** 正在生成工程量清单（按钮 loading + 轮询中） */
-let qtoPollTimer: ReturnType<typeof setTimeout> | null = null
-
-// ─── BIM 模型生成状态 ─────────────────────────────────────────────────
-/** 正在生成 BIM 模型（按钮 loading + 轮询中） */
-const generatingBill = ref(false)
-
-// ─── 弹窗状态 ──────────────────────────────────────────────────────────
+// ─── 弹窗 ──────────────────────────────────────────────────────────────
 const modals = useDrawingModals()
 
+// ─── 算量流程 ──────────────────────────────────────────────────────────
+const {
+  steps,
+  logs,
+  billTree,
+  billLoading,
+  startPolling,
+  abortPolling,
+  seedProgress,
+  setOnCanvasReady,
+  buildBillTreeFromComponent,
+} = useCalculationTask()
+
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
-/** 首次计量任务是否已完成，完成后后续发送走 text2sql 对话流程 */
 const hasCompletedTask = ref(false)
 
 /** 对话模式：text2sql 查询数据报表，或 qa 图纸问答检索知识库 */
@@ -155,472 +153,11 @@ const chatMode = ref<ChatMode>('qa')
 /** 图纸问答多轮会话 ID（buzTaskId），由后端自动生成时返回 */
 const buzTaskId = ref<string | null>(null)
 
-// ─── 工程量清单树（由算量流程完成后填充） ──────────────────────────────────
-const billTree = ref<BillNode[]>([])
-const componentData = ref<import('../api/project').ProjectComponentResponse | null>(null)
-
-/** 将 getComponent 接口返回的构件清单转换为 BillNode 树 */
-function buildBillTreeFromComponent(data: import('../api/project').ProjectComponentResponse): BillNode[] {
-  if (!data.buildings || data.buildings.length === 0) return []
-
-  const roots: BillNode[] = []
-
-  for (const building of data.buildings) {
-    const buildingNode: BillNode = {
-      id: `bld_${building.buildName}`,
-      name: building.buildName,
-      level: 0,
-      isLeaf: false,
-      children: [],
-    }
-
-    // ─── 同楼层名可能重复出现，按 name 合并去重，保留有数据的那个 ──
-    const floorMap = new Map<string, import('../api/project').FloorSystemDto>()
-    for (const floor of building.floorDtos ?? []) {
-      const existing = floorMap.get(floor.floorName)
-      const existingHasData = existing?.summaryList && Object.keys(existing.summaryList).length > 0
-      const currentHasData = floor.summaryList && Object.keys(floor.summaryList).length > 0
-      if (!existing || (!existingHasData && currentHasData)) {
-        floorMap.set(floor.floorName, floor)
-      }
-    }
-
-    for (const [floorName, floor] of floorMap) {
-      if (!floor.summaryList || Object.keys(floor.summaryList).length === 0) continue
-
-      const floorNode: BillNode = {
-        id: `floor_${building.buildName}_${floorName}`,
-        name: floorName,
-        level: 1,
-        isLeaf: false,
-        children: [],
-      }
-
-      for (const [componentType, items] of Object.entries(floor.summaryList)) {
-        const typeNode: BillNode = {
-          id: `type_${building.buildName}_${floorName}_${componentType}`,
-          name: componentType,
-          level: 2,
-          isLeaf: false,
-          children: [],
-        }
-
-        for (const item of items ?? []) {
-          // 叶子节点展示名称：componentName + specification + material
-          const parts = [
-            item.componentName ? item.componentName.replace(/^VALUE_/, '') : '',
-            item.specification ?? '',
-            item.material ?? '',
-          ].filter(Boolean)
-          const displayName = parts.join(' ')
-
-          const leafNode: BillNode = {
-            id: `comp_${item.componentName}_${item.componentType}_${Math.random().toString(36).slice(2, 8)}`,
-            name: displayName,
-            quantity: item.totalAmount || undefined,
-            unit: item.unit ?? undefined,
-            level: 3,
-            isLeaf: true,
-            count: item.count,
-            properties: {
-              componentName: item.componentName,
-              componentType: item.componentType,
-              specification: item.specification ?? '',
-              material: item.material ?? '',
-              unit: item.unit ?? '',
-              floorName: floorName,
-              count: item.count,
-            },
-          }
-          typeNode.children!.push(leafNode)
-        }
-
-        if (typeNode.children!.length > 0) {
-          floorNode.children!.push(typeNode)
-        }
-      }
-
-      if (floorNode.children!.length > 0) {
-        buildingNode.children!.push(floorNode)
-      }
-    }
-
-    if (buildingNode.children!.length > 0) {
-      roots.push(buildingNode)
-    }
-  }
-
-  return roots
-}
-
 // ─── 统一消息列表（role 区分 user / ai，isProgress 标记算量消息） ───────────
 const messages = ref<ChatMessage[]>([])
 
-// ─── 算量进度状态（由父组件直接驱动，ChatSidebar 纯展示） ───────────────────
-const steps = ref<CalculationStep[]>([])
-const logs = ref<SubTaskLog[]>([])
-
-// Canvas list (populated after drawing-split completes)
-const canvasList = ref<CanvasDto[]>([])
-
-// DWG → DXF 转换后的文件 URL（由 getCanvas 接口返回）
-const dwg2dxfUrl = ref<string>('')
-
-// ─── 轮询状态 ─────────────────────────────────────────────────────────────
-
-const POLL_INTERVAL = 15000
-const MAX_RETRIES = 3
-
-let pollTimer: ReturnType<typeof setTimeout> | null = null
-let retryCount = 0
-let aborted = false
-let initLogTimer: ReturnType<typeof setTimeout> | null = null
-let canvasReadyCalled = false
-
-// ─── 独立 getComponent 轮询状态 ─────────────────────────────────────────────────
-/** getComponent 轮询定时器 */
-let componentPollTimer: ReturnType<typeof setTimeout> | null = null
-/** getComponent 轮询是否已启动（circuit_detection_node 进入 running 后设为 true） */
-let componentPollStarted = false
-/** getComponent 轮询是否已完成（返回 status=1 或全部流程结束） */
-let componentPollDone = false
-
-/** 工程量清单加载中（getComponent 轮询进行中） */
-const billLoading = ref(false)
-
-/** 后端 node 值直接映射为前端 step id */
-const backendNodeToStepId: Record<string, string> = {
-  'drawing-split':           'drawing-split',
-  'circuit_detection_node':  'circuit_detection_node',
-  'inference-property':      'inference-property',
-  'other-component-complete':'other-component-complete',
-}
-
-/** 后端状态字符串转百分比 */
-function backendStatusToPercentage(backendStatus: string): number {
-  switch (backendStatus) {
-    case '1': return 100
-    case '2': return 0
-    case '3': return 0
-    default: return 0
-  }
-}
-
-/** 将后端状态字符串转为前端 StepStatus */
-function backendStatusToStepStatus(backendStatus: string): StepStatus {
-  switch (backendStatus) {
-    case '1': return 'completed'
-    case '2': return 'running'
-    case '3': return 'failed'
-    default:  return 'pending'
-  }
-}
-
-function startPolling(projectId: number) {
-  abortPolling()
-  aborted = false
-  retryCount = 0
-  componentPollStarted = false
-  componentPollDone = false
-  canvasReadyCalled = false
-  _poll(projectId)
-}
-
-function abortPolling() {
-  aborted = true
-  if (pollTimer !== null) {
-    clearTimeout(pollTimer)
-    pollTimer = null
-  }
-  abortComponentPoll()
-  componentPollDone = true
-}
-
-/**
- * 直接更新 steps / logs 状态（替代旧的 updateProgress 模式），
- * 由父组件驱动，ChatSidebar 纯响应式展示。
- */
-/** 各步骤进行中的文案 */
-const STEP_LOG_MESSAGES: Record<string, string> = {
-  'drawing-split':           '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后',
-  'circuit_detection_node': '构件识别：正在进行设备、管道、立管识别，请稍后',
-  'inference-property':      '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
-  'other-component-complete':'其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
-}
-
-/** 各步骤完成时的成功文案 */
-const STEP_SUCCESS_MESSAGES: Record<string, string> = {
-  'drawing-split':           '图纸划分：楼层信息读取成功，图纸分割和自动定位成功，下一步进行构件识别。',
-  'circuit_detection_node': '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
-  'inference-property':      '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
-  'other-component-complete':'其他构件生成：管件、支架、套管等推理成功。',
-}
-
-function applyStepUpdate(
-  stepId: string,
-  percentage: number,
-  _info: string | undefined,
-  status: StepStatus,
-) {
-  const arr = [...steps.value]
-  const idx = arr.findIndex((s) => s.id === stepId)
-
-  const stepDef = STEP_DEFINITIONS.find((d) => d.id === stepId)
-  const existing = idx >= 0 ? arr[idx] : null
-  const entry: CalculationStep = {
-    id: stepId,
-    name: stepDef?.name ?? stepId,
-    timeWindow: stepDef?.timeWindow ?? 0,
-    estimatedDuration: stepDef?.estimatedDuration ?? 20,
-    percentage,
-    status,
-    // 只在步骤首次进入 running 时设置 startTime，后续轮询不覆盖
-    startTime:
-      status === 'running' && existing?.status !== 'running'
-        ? Date.now()
-        : existing?.startTime,
-  }
-
-  if (idx >= 0) {
-    arr[idx] = entry
-  }
-  else {
-    arr.push(entry)
-  }
-
-  steps.value = arr
-
-  // ── 日志管理 ──────────────────────────────────────────────────────────────
-  const logTitle = _info ?? STEP_LOG_MESSAGES[stepId] ?? ''
-  // 查找该 stepId 在 level=2 的已有日志
-  const existingIdx = logs.value.findIndex((l) => l.stepId === stepId && l.level === 2)
-
-  if (status === 'running') {
-    if (existingIdx === -1) {
-      // 不存在 → 新建 loading 日志
-      logs.value = [
-        ...logs.value,
-        {
-          title: logTitle,
-          type: 'loading',
-          level: 2,
-          timestamp: new Date().toISOString(),
-          stepId,
-        },
-      ]
-    }
-    else {
-      // 已存在 → 有实时文案则更新 title
-      if (_info) {
-        const arr = [...logs.value]
-        arr[existingIdx] = { ...arr[existingIdx], title: _info }
-        logs.value = arr
-      }
-    }
-  }
-  else if (status === 'completed') {
-    const successMsg = STEP_SUCCESS_MESSAGES[stepId] ?? _info ?? logTitle
-    if (existingIdx === -1) {
-      // 状态跳跃（无 loading 阶段）→ 直接新建 success 日志
-      logs.value = [
-        ...logs.value,
-        {
-          title: successMsg,
-          type: 'success',
-          level: 2,
-          timestamp: new Date().toISOString(),
-          stepId,
-        },
-      ]
-    }
-    else {
-      // 已有 loading → 改为 success 并更新为最终成功文案
-      const arr = [...logs.value]
-      arr[existingIdx] = { ...arr[existingIdx], type: 'success', title: successMsg }
-      logs.value = arr
-    }
-  }
-
-  else if (status === 'failed') {
-    const errorMsg = _info ?? '该步骤执行失败'
-    if (existingIdx === -1) {
-      logs.value = [
-        ...logs.value,
-        {
-          title: errorMsg,
-          type: 'error',
-          level: 2,
-          timestamp: new Date().toISOString(),
-          stepId,
-        },
-      ]
-    }
-    else {
-      const arr = [...logs.value]
-      arr[existingIdx] = { ...arr[existingIdx], type: 'error', title: errorMsg }
-      logs.value = arr
-    }
-  }
-
-  // drawing-split 完成时触发 getCanvas（仅执行一次）
-  if (stepId === 'drawing-split' && status === 'completed' && !canvasReadyCalled) {
-    canvasReadyCalled = true
-    handleCanvasReady()
-  }
-}
-
-async function _poll(projectId: number) {
-  if (aborted) return
-
-  try {
-    const detail = await getProjectDetails(projectId)
-    retryCount = 0
-
-    // 将 detail.details 映射为 steps / logs 更新
-    detail.details.forEach((d) => {
-      const stepId = backendNodeToStepId[d.node] ?? d.node
-      if (stepId) {
-        applyStepUpdate(
-          stepId,
-          backendStatusToPercentage(d.status),
-          d.info ?? undefined,
-          backendStatusToStepStatus(d.status),
-        )
-      }
-    })
-
-    // 检查是否全部完成
-    const mainSteps = STEP_DEFINITIONS.map((s) => s.id)
-    const allMainDone = mainSteps.every((stepId) => {
-      const found = detail.details.find((d) => backendNodeToStepId[d.node] === stepId)
-      return found ? found.status === '1' : false
-    })
-    const hasFailed = detail.details.some((d) => d.status === '3')
-
-    // ─── 独立 getComponent 轮询 ──────────────────────────────────────────────
-    const componentStep = detail.details.find((d) => d.node === 'circuit_detection_node')
-    const componentCompleted = componentStep?.status === '1'
-
-    // circuit_detection_node 变为 completed → 启动独立轮询，每 10s 调用一次 getComponent，直到返回 status=1
-    if (componentCompleted && !componentPollStarted && !componentPollDone) {
-      componentPollStarted = true
-      billLoading.value = true
-      pollComponentUntilDone(projectId)
-    }
-
-    // 全部流程结束 → 强制停止 getComponent 轮询
-    if (allMainDone && !componentPollDone) {
-      componentPollDone = true
-      abortComponentPoll()
-    }
-    // ─── 独立 getComponent 轮询结束 ─────────────────────────────────────────
-
-    if (allMainDone) {
-      ElMessage.success('算量流程已完成')
-      abortPolling()
-      return
-    }
-
-    if (hasFailed) {
-      ElMessage.error('算量流程中有阶段失败，请查看详情')
-      abortPolling()
-      return
-    }
-
-    // 继续轮询
-    _scheduleNext(projectId)
-  }
-  catch (err) {
-    if (retryCount < MAX_RETRIES) {
-      retryCount++
-      _scheduleNext(projectId)
-    }
-    else {
-      ElMessage.error('轮询失败次数过多，请检查网络或刷新重试')
-      abortPolling()
-    }
-  }
-}
-
-function _scheduleNext(projectId: number) {
-  if (aborted) return
-  pollTimer = setTimeout(() => _poll(projectId), POLL_INTERVAL)
-}
-
-// ─── 独立 getComponent 轮询 ──────────────────────────────────────────────────────
-
-/** 停止 getComponent 轮询 */
-function abortComponentPoll() {
-  if (componentPollTimer !== null) {
-    clearTimeout(componentPollTimer)
-    componentPollTimer = null
-  }
-  billLoading.value = false
-}
-
-/**
- * 独立轮询 getComponent 接口：
- * - circuit_detection_node 进入 running 后由 _poll 触发
- * - 每 10s 调用一次 getComponent，实时更新清单树
- * - getComponent.status === 1 或全局流程结束（allMainDone）时停止
- */
-async function pollComponentUntilDone(projectId: number) {
-  if (componentPollDone || aborted) return
-
-  try {
-    const raw = await getComponent(projectId)
-    componentData.value = raw
-    billTree.value = buildBillTreeFromComponent(raw)
-
-    // getComponent.status === 1（执行完成）或全局流程已全部结束 → 停止轮询
-    if (raw.status === 1) {
-      componentPollDone = true
-      billLoading.value = false
-      abortComponentPoll()
-      console.log('[DEBUG] getComponent 完成（status=1），停止轮询:', componentData.value)
-      return
-    }
-
-    // 仍在进行中（status === 0），继续轮询
-    if (!aborted) {
-      componentPollTimer = setTimeout(() => pollComponentUntilDone(projectId), 10000)
-    }
-  }
-  catch (err) {
-    console.warn('[DEBUG] getComponent 轮询失败:', err)
-    // 网络异常也继续轮询，不中断
-    if (!aborted) {
-      componentPollTimer = setTimeout(() => pollComponentUntilDone(projectId), 10000)
-    }
-  }
-}
-
-/** 初始化 / 重置 steps & logs */
-function seedProgress() {
-  steps.value = STEP_DEFINITIONS.map((def) => ({
-    ...def,
-    percentage: 0,
-    status: 'pending' as StepStatus,
-  }))
-  logs.value = [
-    { title: `图纸读取成功，下一步开始进行${store.projectName || '本项目'}的计量。`, type: 'loading', level: 0, timestamp: new Date().toISOString() },
-  ]
-  // 1s 后自动将 init log 改为 success（不覆盖后续追加的步骤日志）
-  if (initLogTimer !== null) clearTimeout(initLogTimer)
-  initLogTimer = setTimeout(() => {
-    if (logs.value.length > 0) {
-      logs.value = [
-        { ...logs.value[0], type: 'success' as const },
-        ...logs.value.slice(1),
-      ]
-    }
-  }, 1000)
-}
-
-// 进入页面时从 store 同步状态：新建流程推送消息，历史记录直接轮询
-const initializeFromStore = () => {
-  if (store.projectId === null) return
-
+// 进入页面时若已有 projectId，直接启动轮询（从 store 恢复状态）
+if (store.projectId !== null) {
   if (store.inputText) {
     messages.value.push({ role: 'user', text: store.inputText })
     messages.value.push({
@@ -630,11 +167,17 @@ const initializeFromStore = () => {
     })
     store.inputText = ''
   }
-
   seedProgress()
   startPolling(store.projectId)
 }
-initializeFromStore()
+
+// Canvas list (populated after drawing-split completes)
+const canvasList = ref<CanvasDto[]>([])
+
+// DWG → DXF 转换后的文件 URL（由 getCanvas 接口返回）
+const dwg2dxfUrl = ref<string>('')
+
+// Canvas list (populated after drawing-split completes)
 
 // Initialize
 const onViewerCreate = () => {
@@ -843,89 +386,22 @@ async function handleQaSend(question: string) {
   }
 }
 
-/** 停止 QTO 轮询 */
-function abortQtoPoll() {
-  if (qtoPollTimer !== null) {
-    clearTimeout(qtoPollTimer)
-    qtoPollTimer = null
-  }
-}
+const { generatingBill, startExport, abortQtoPoll } = useQtoExport()
 
-/**
- * 生成工程量清单完整流程：
- * 1. 调用 qtoCreate 触发后端任务
- * 2. 按钮进入 loading 状态
- * 3. 每 3 秒轮询 qtoQuery，直到 qtoStatus 变为 1（成功）或 2（失败）
- * 4. 成功后向消息列表追加蓝框 Excel 下载卡片
- */
+/** 清单导出 */
 async function handleExportBill() {
-  if (generatingBill.value) return
   if (store.projectId === null) {
     ElMessage.warning('项目 ID 不存在，无法生成清单')
     return
   }
 
-  generatingBill.value = true
-  abortQtoPoll()
-
-  try {
-    // 步骤 1：触发生成任务
-    await qtoCreate(store.projectId)
-
-    // 步骤 2：轮询查询状态
-    await pollQtoUntilDone(store.projectId)
-  }
-  catch (err) {
-    ElMessage.error((err as Error).message || '生成工程量清单失败')
-  }
-  finally {
-    generatingBill.value = false
-  }
-}
-
-async function pollQtoUntilDone(projectId: number) {
-  const POLL_INTERVAL = 3000
-  const MAX_POLL_ROUNDS = 100 // 避免无限轮询，约 5 分钟
-
-  for (let round = 0; round < MAX_POLL_ROUNDS; round++) {
-    await delay(POLL_INTERVAL)
-
-    const detail = await qtoQuery(projectId)
-
-    if (detail.qtoStatus === 1) {
-      // 成功
-      if (detail.mainBillExcelUrl) {
-        messages.value.push({
-          role: 'ai',
-          text: '',
-          qtoCard: {
-            title: detail.mainBill ?? '工程量清单',
-            excelUrl: detail.mainBillExcelUrl,
-            subtitle: '已生成工程量清单，点击查看或下载 Excel 文件',
-          },
-        })
-        ElMessage.success('工程量清单生成成功')
-      }
-      else {
-        ElMessage.warning('工程量清单已生成，但未返回下载链接')
-      }
-      return
-    }
-
-    if (detail.qtoStatus === 2) {
-      // 失败
-      ElMessage.error('工程量清单生成失败，请稍后重试')
-      return
-    }
-
-    // qtoStatus === 0，继续轮询
-  }
-
-  ElMessage.warning('工程量清单生成超时，请稍后刷新重试')
-}
-
-function delay(ms: number) {
-  return new Promise<void>((resolve) => setTimeout(resolve, ms))
+  await startExport(store.projectId, (payload) => {
+    messages.value.push({
+      role: 'ai',
+      text: '',
+      qtoCard: payload,
+    })
+  })
 }
 
 async function handleCanvasReady() {
@@ -945,14 +421,19 @@ async function handleCanvasReady() {
   }
 }
 
+// drawing-split 完成后加载图纸列表
+setOnCanvasReady(handleCanvasReady)
+
 /** 从后端获取工程量清单并构建树 */
 async function loadBillTree() {
   if (store.projectId === null) return
   try {
     const result = await getComponent(store.projectId)
-    billTree.value = buildBillTreeFromComponent(result)
-    if (billTree.value.length > 0) {
-      ElMessage.success(`已加载 ${billTree.value.reduce((sum, n) => sum + countLeaves(n), 0)} 条工程量清单`)
+    const built = buildBillTreeFromComponent(result)
+    billTree.value = built
+    if (built.length > 0) {
+      const count = built.reduce((sum: number, n: BillNode) => sum + countLeaves(n), 0)
+      ElMessage.success(`已加载 ${count} 条工程量清单`)
     }
   }
   catch {
@@ -962,7 +443,7 @@ async function loadBillTree() {
 
 function countLeaves(node: BillNode): number {
   if (node.isLeaf) return 1
-  return (node.children ?? []).reduce((sum, c) => sum + countLeaves(c), 0)
+  return (node.children ?? []).reduce((sum: number, c: BillNode) => sum + countLeaves(c), 0)
 }
 
 /** 清单节点选中 → 在 CAD 视图中定位 */
