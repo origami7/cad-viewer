@@ -15,7 +15,13 @@ import type {
   ProjectWorkflowDetail,
   ProjectComponentResponse,
 } from '@/api/project'
-import type { CalculationStep, SubTaskLog, StepStatus, BillNode } from '@/types/chat-sidebar'
+import type {
+  CalculationStep,
+  SubTaskLog,
+  StepStatus,
+  BillNode,
+  SubStep,
+} from '@/types/chat-sidebar'
 import { STEP_DEFINITIONS, deriveStatus } from './useCalculationSteps'
 
 // ─── 常量 ─────────────────────────────────────────────────────────────────────
@@ -26,18 +32,29 @@ const MAX_RETRIES = 3
 
 // ─── 步骤文案 ─────────────────────────────────────────────────────────────────
 
-const STEP_LOG_MESSAGES: Record<string, string> = {
-  'drawing-split':           '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后',
-  'circuit_detection_node': '构件识别：正在进行设备、管道、立管识别，请稍后',
-  'inference-property':     '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
-  'other-component-complete':'其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
+const STEP_LOG_MESSAGES: Record<number, string> = {
+  1: '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后',
+  2: '构件识别：正在进行设备、管道、立管识别，请稍后',
+  3: '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
+  4: '其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
 }
 
-const STEP_SUCCESS_MESSAGES: Record<string, string> = {
-  'drawing-split':           '图纸划分：楼层信息读取成功，图纸分割和自动定位成功，下一步进行构件识别。',
-  'circuit_detection_node': '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
-  'inference-property':     '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
-  'other-component-complete':'其他构件生成：管件、支架、套管等推理成功。',
+const STEP_SUCCESS_MESSAGES: Record<number, string> = {
+  1: '图纸划分：楼层信息读取成功，图纸分割和自动定位成功，下一步进行构件识别。',
+  2: '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
+  3: '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
+  4: '其他构件生成：管件、支架、套管等推理成功。',
+}
+
+// ─── 子步骤定义 ─────────────────────────────────────────────────────────────────
+
+const SUB_STEP_DEFINITIONS: Record<number, { id: string; name: string }[]> = {
+  1: [
+    { id: 'format-convert',    name: '格式转化' },
+    { id: 'drawing-clean',    name: '图纸清洗' },
+    { id: 'drawing-partition', name: '图纸划分' },
+    { id: 'auto-location',    name: '自动定位' },
+  ],
 }
 
 // ─── Composable ────────────────────────────────────────────────────────────────
@@ -52,6 +69,8 @@ export function useCalculationTask() {
   const billLoading = ref(false)
   /** 所有后端节点状态映射（后端节点 id → 状态码），供 useCalculationSteps 推导步骤状态 */
   const nodeStatusMap = ref<Record<string, string>>({})
+  /** 子步骤状态映射：stepId(number) → subStepId(string) → SubStep */
+  const subStepStatusMap = ref<Record<number, Record<string, SubStep>>>({})
 
   // ─── 轮询控制变量（模块闭包内，不泄漏） ─────────────────────────────────
 
@@ -66,7 +85,81 @@ export function useCalculationTask() {
   let componentPollStarted = false
   let componentPollDone = false
 
-  // ─── 回调（由外部注册） ─────────────────────────────────────────────────
+  // ─── 子步骤模拟 ───────────────────────────────────────────────────────────
+
+  /** 每个 running 步骤的子步骤推进定时器 */
+  const subStepTimers: Record<number, ReturnType<typeof setTimeout>> = {}
+
+  /**
+   * 推进某个步骤下的子步骤序列：
+   * pending → running(1个) → completed → running(下一个) → ... → completed(全部)
+   * 最后一个子步骤保持 running，直到后端真正完成该步骤。
+   */
+  function advanceSubSteps(stepId: number) {
+    const defs = SUB_STEP_DEFINITIONS[stepId]
+    if (!defs || defs.length === 0) return
+
+    // 初始化子步骤状态（如果尚未初始化）
+    if (!subStepStatusMap.value[stepId]) {
+      subStepStatusMap.value = {
+        ...subStepStatusMap.value,
+        [stepId]: Object.fromEntries(defs.map((d) => [d.id, { id: d.id, name: d.name, status: 'pending' as const }])),
+      }
+    }
+
+    const current = subStepStatusMap.value[stepId]
+    const pending = defs.find((d) => current[d.id].status === 'pending')
+    const running = defs.find((d) => current[d.id].status === 'running')
+    const isLast = running ? defs.indexOf(running) === defs.length - 1 : false
+
+    // 如果最后一个子步骤已经在 running，不再自动推进
+    if (isLast) return
+
+    // 找到一个 pending 的子步骤，改为 running
+    if (pending) {
+      subStepStatusMap.value = {
+        ...subStepStatusMap.value,
+        [stepId]: {
+          ...current,
+          [pending.id]: { ...current[pending.id], status: 'running' },
+        },
+      }
+
+      // 随机 800~1500ms 后完成该子步骤（最后一个除外）
+      const delay = 800 + Math.random() * 700
+      subStepTimers[stepId] = setTimeout(() => {
+        subStepStatusMap.value = {
+          ...subStepStatusMap.value,
+          [stepId]: {
+            ...subStepStatusMap.value[stepId],
+            [pending!.id]: { ...current[pending!.id], status: 'completed' },
+          },
+        }
+        // 继续推进下一个
+        advanceSubSteps(stepId)
+      }, delay)
+    }
+  }
+
+  /**
+   * 停止某个步骤的子步骤推进
+   */
+  function stopSubStepTimer(stepId: number) {
+    if (subStepTimers[stepId] !== undefined) {
+      clearTimeout(subStepTimers[stepId])
+      delete subStepTimers[stepId]
+    }
+  }
+
+  /**
+   * 当步骤完成（completed / failed）时，重置其子步骤状态
+   */
+  function resetSubSteps(stepId: number) {
+    stopSubStepTimer(stepId)
+    const newMap = { ...subStepStatusMap.value }
+    delete newMap[stepId]
+    subStepStatusMap.value = newMap
+  }
 
   /** drawing-split 完成后触发，通知外部加载图纸列表 */
   let _onCanvasReady: (() => void) | null = null
@@ -133,10 +226,9 @@ export function useCalculationTask() {
     const prevSteps = steps.value
 
     const newSteps: CalculationStep[] = STEP_DEFINITIONS.map((def) => {
-      const nodes = def.backendNodes ?? [def.id]
+      const nodes = def.backendNodes!
       const statuses = nodes
         .map((n) => (nodeMap[n] as '0' | '1' | '2' | '3') ?? '0')
-        .filter(Boolean)
 
       const derived: StepStatus =
         statuses.length > 0 ? deriveStatus(statuses) : 'pending'
@@ -144,16 +236,15 @@ export function useCalculationTask() {
       const prev = prevSteps.find((s) => s.id === def.id)
       const prevStatus = prev?.status
 
-      return {
-        ...def,
-        backendNodeStatus: nodeMap[def.id] ?? '0',
-        percentage: derived === 'completed' ? 100 : prev?.percentage ?? 0,
-        status: derived,
-        startTime:
-          derived === 'running' && prevStatus !== 'running'
-            ? Date.now()
-            : prev?.startTime,
-      }
+    return {
+      ...def,
+      percentage: derived === 'completed' ? 100 : prev?.percentage ?? 0,
+      status: derived,
+      startTime:
+        derived === 'running' && prevStatus !== 'running'
+          ? Date.now()
+          : prev?.startTime,
+    }
     })
 
     steps.value = newSteps
@@ -164,6 +255,10 @@ export function useCalculationTask() {
       const existing = logs.value.find((l) => l.stepId === step.id && l.level === 2)
 
       if (step.status === 'running' && prevStatus !== 'running') {
+        // 启动子步骤模拟
+        if (SUB_STEP_DEFINITIONS[step.id]) {
+          advanceSubSteps(step.id)
+        }
         if (!existing) {
           logs.value = [
             ...logs.value,
@@ -178,6 +273,7 @@ export function useCalculationTask() {
         }
       }
       else if (step.status === 'completed' && prevStatus !== 'completed') {
+        resetSubSteps(step.id)
         const msg = STEP_SUCCESS_MESSAGES[step.id] ?? ''
         if (!existing) {
           logs.value = [
@@ -197,12 +293,13 @@ export function useCalculationTask() {
           arr[idx] = { ...arr[idx], type: 'success', title: msg }
           logs.value = arr
         }
-        if (step.id === 'drawing-split' && !canvasReadyCalled) {
+        if (step.id === 1 && !canvasReadyCalled) {
           canvasReadyCalled = true
           _onCanvasReady?.()
         }
       }
       else if (step.status === 'failed' && prevStatus !== 'failed') {
+        resetSubSteps(step.id)
         const errMsg = '该步骤执行失败'
         if (!existing) {
           logs.value = [
@@ -247,7 +344,7 @@ export function useCalculationTask() {
       const mainStepIds = STEP_DEFINITIONS.map((s) => s.id)
       const allMainDone = mainStepIds.every((stepId) => {
         const def = STEP_DEFINITIONS.find((s) => s.id === stepId)!
-        const nodes = def.backendNodes ?? [stepId]
+        const nodes = def.backendNodes!
         return nodes.every((n) => nodeMap[n] === '1')
       })
       const hasFailed = detail.details.some((d) => d.status === '3')
@@ -450,6 +547,7 @@ export function useCalculationTask() {
     componentData,
     billLoading,
     nodeStatusMap,
+    subStepStatusMap,
     // 控制
     startPolling,
     abortPolling,

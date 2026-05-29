@@ -61,7 +61,8 @@ export interface ChatMessage {
 export type StepStatus = 'pending' | 'running' | 'completed' | 'failed'
 
 export interface CalculationStep {
-  id: string
+  /** 前端步骤 ID：1-预处理，2-主体构件识别，3-属性规格推理，4-其他构件生成 */
+  id: number
   name: string
   timeWindow: number
   estimatedDuration: number
@@ -71,7 +72,7 @@ export interface CalculationStep {
   /**
    * 该前端步骤对应的后端节点列表。
    * 前端状态由这些后端节点的综合状态推导得出（优先级：failed > running > completed > pending）。
-   * 例如：drawing-split 前端步骤由 drawing-pre、drawing-split、anchor_detection_node 三个后端节点共同决定。
+   * 例如：步骤1(预处理)由 drawing-pre、drawing-split、anchor_detection_node 三个后端节点共同决定。
    */
   backendNodes?: string[]
   /**
@@ -86,17 +87,29 @@ export interface SubTaskLog {
   type: 'success' | 'loading' | 'info' | 'error'
   level: 0 | 1 | 2
   timestamp: string
-  /** 所属步骤 id，用于按标签匹配 */
-  stepId?: string
+  /** 所属步骤 id（对应 CalculationStep.id），用于按标签匹配 */
+  stepId?: number
+}
+
+// ─── Sub-Step ─────────────────────────────────────────────────────────────────
+
+export type SubStepStatus = 'pending' | 'running' | 'completed' | 'failed'
+
+export interface SubStep {
+  id: string
+  name: string
+  status: SubStepStatus
 }
 
 // ─── Log Group (内部使用) ─────────────────────────────────────────────────────
 
 export interface LogGroup {
-  id: string
+  id: number
   name: string
   status: StepStatus
   logs: SubTaskLog[]
+  /** 子进程列表 */
+  subSteps: SubStep[]
 }
 
 // ─── Chat Mode ────────────────────────────────────────────────────────────────

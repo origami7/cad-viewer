@@ -1,5 +1,6 @@
 export { default as ProgressOverviewTable } from './ProgressOverviewTable.vue'
 export { default as LogStream } from './LogStream.vue'
+export { default as SubStepRow } from './SubStepRow.vue'
 export { default as QtoCard } from './QtoCard.vue'
 export { default as TableCard } from './TableCard.vue'
 export { default as RiskCard } from './RiskCard.vue'

@@ -75,33 +75,44 @@
 
       <!-- 步骤详情（可折叠内容） -->
       <div
-        v-if="group.logs.length > 0"
+        v-if="group.logs.length > 0 || group.subSteps.length > 0"
         class="log-step-body"
         :class="{ 'log-step-body--visible': expandedSteps.has(gIdx) }"
       >
-        <div
-          v-for="(log, lIdx) in group.logs"
-          :key="`${gIdx}-${lIdx}`"
-          class="log-detail-row"
-        >
-          <el-icon
-            v-if="log.type === 'success'"
-            class="log-icon log-icon--success"
+        <div>
+          <!-- 步骤级日志 -->
+          <div
+            v-for="(log, lIdx) in group.logs"
+            :key="`${gIdx}-${lIdx}`"
+            class="log-detail-row"
           >
-            <CircleCheck />
-          </el-icon>
-          <span v-if="log.type === 'success'" class="log-detail-text">{{ log.title }}</span>
-          <el-icon
-            v-else-if="log.type === 'error'"
-            class="log-icon log-icon--error"
-          >
-            <CircleClose />
-          </el-icon>
-          <span
-            v-else-if="log.type === 'loading'"
-            class="log-detail-text log-detail-text--loading"
-          >{{ log.title }}</span>
-          <span v-else class="log-detail-text">{{ log.title }}</span>
+            <el-icon
+              v-if="log.type === 'success'"
+              class="log-icon log-icon--success"
+            >
+              <CircleCheck />
+            </el-icon>
+            <span v-if="log.type === 'success'" class="log-detail-text">{{ log.title }}</span>
+            <el-icon
+              v-else-if="log.type === 'error'"
+              class="log-icon log-icon--error"
+            >
+              <CircleClose />
+            </el-icon>
+            <span
+              v-else-if="log.type === 'loading'"
+              class="log-detail-text log-detail-text--loading"
+            >{{ log.title }}</span>
+            <span v-else class="log-detail-text">{{ log.title }}</span>
+          </div>
+
+          <!-- 子进程列表 -->
+          <SubStepRow
+            v-for="sub in group.subSteps"
+            :key="sub.id"
+            :name="sub.name"
+            :status="sub.status"
+          />
         </div>
       </div>
     </div>
@@ -116,6 +127,7 @@ import {
   Loading,
 } from '@element-plus/icons-vue'
 import type { LogGroup, SubTaskLog } from '@/types/chat-sidebar'
+import { SubStepRow } from './index'
 
 const props = defineProps<{
   initLogs: SubTaskLog[]

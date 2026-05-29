@@ -105,6 +105,7 @@ import type {
   CalculationStep,
   SubTaskLog,
   ChatMode,
+  SubStep,
 } from '@/types/chat-sidebar'
 
 // ─── Props & Emits ───────────────────────────────────────────────────────────
@@ -113,6 +114,7 @@ const props = defineProps<{
   messages: ChatMessage[]
   steps: CalculationStep[]
   logs: SubTaskLog[]
+  subStepStatusMap: Record<string, Record<string, SubStep>>
   inputText: string
   chatMode: ChatMode
   generatingBill: boolean
@@ -158,6 +160,7 @@ const {
 const { initLogs, stepLogGroups } = useLogGroups(
   () => resolvedRows.value,
   () => props.logs,
+  () => props.subStepStatusMap,
 )
 
 // ─── Composable: 展开状态 ────────────────────────────────────────────────────

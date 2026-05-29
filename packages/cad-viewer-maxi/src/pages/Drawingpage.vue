@@ -5,6 +5,7 @@
       :messages="messages"
       :steps="steps"
       :logs="logs"
+      :sub-step-status-map="subStepStatusMap"
       :input-text="inputText"
       :chat-mode="chatMode"
       :generating-bill="generatingBill"
@@ -156,6 +157,7 @@ const {
   setOnCanvasReady,
   buildBillTreeFromComponent,
   nodeStatusMap,
+  subStepStatusMap,
 } = useCalculationTask()
 
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
@@ -163,7 +165,7 @@ const hasCompletedTask = ref(false)
 
 const { allStepsCompleted } = useCalculationSteps(
   () => steps.value,
-  () => nodeStatusMap.value,
+  nodeStatusMap,
   () => { hasCompletedTask.value = true },
 )
 

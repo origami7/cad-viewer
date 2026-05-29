@@ -34,28 +34,50 @@ export function deriveStatus(statuses: BackendStatus[]): StepStatus {
 
 export const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTime'>[] = [
   {
-    id: 'drawing-split',
+    id: 1,
     name: '预处理',
     timeWindow: 0,
     estimatedDuration: 140,
     backendNodes: ['drawing-pre', 'drawing-split', 'anchor_detection_node'],
   },
-  { id: 'circuit_detection_node', name: '主体构件识别', timeWindow: 0, estimatedDuration: 60 },
-  { id: 'inference-property',     name: '属性规格推理', timeWindow: 0, estimatedDuration: 120 },
-  { id: 'other-component-complete', name: '其他构件生成', timeWindow: 0, estimatedDuration: 120 },
+  {
+    id: 2,
+    name: '主体构件识别',
+    timeWindow: 0,
+    estimatedDuration: 60,
+    backendNodes: ['circuit_detection_node'],
+  },
+  {
+    id: 3,
+    name: '属性规格推理',
+    timeWindow: 0,
+    estimatedDuration: 120,
+    backendNodes: ['inference-property'],
+  },
+  {
+    id: 4,
+    name: '其他构件生成',
+    timeWindow: 0,
+    estimatedDuration: 120,
+    backendNodes: ['other-component-complete'],
+  },
 ]
 
 // ─── Composable ────────────────────────────────────────────────────────────────
 
 export function useCalculationSteps(
   liveSteps: () => CalculationStep[],
-  nodeStatusMapArg: (() => Record<string, string>) | undefined = undefined,
+  /** 外部传入的后端节点状态映射（函数 getter 或 Ref），供步骤状态推导 */
+  nodeStatusMapArg?: (() => Record<string, string>) | { value: Record<string, string> },
   onTaskComplete?: () => void,
 ) {
   /** 如果外部传入了 nodeStatusMap 则使用它；否则从 liveSteps 的 backendNodeStatus 字段收集 */
   const nodeStatusMap = computed<Record<string, string>>(() => {
     if (nodeStatusMapArg) {
-      const m = nodeStatusMapArg()
+      // 支持函数 getter 或 Vue Ref
+      const m = typeof nodeStatusMapArg === 'function'
+        ? (nodeStatusMapArg as () => Record<string, string>)()
+        : (nodeStatusMapArg as { value: Record<string, string> }).value
       return m ?? {}
     }
     // fallback: 从 liveSteps 中收集每个步骤的 backendNodeStatus
@@ -103,15 +125,14 @@ export function useCalculationSteps(
 
   // ─── 合并行数据 ─────────────────────────────────────────────────────────────
 
-  const resolvedRows = computed<CalculationStep[]>(() =>
-    STEP_DEFINITIONS.map((def) => {
+  const resolvedRows = computed<CalculationStep[]>(() => {
+    const map = nodeStatusMap.value
+    return STEP_DEFINITIONS.map((def) => {
       const nodes = def.backendNodes ?? [def.id]
       const statuses = nodes
-        .map((n) => (nodeStatusMap.value[n] ?? '0') as BackendStatus)
+        .map((n) => (map[n] ?? '0') as BackendStatus)
 
-      const derived = statuses.length > 0
-        ? deriveStatus(statuses)
-        : 'pending'
+      const derived = deriveStatus(statuses)
 
       const live = liveSteps().find((s) => s.id === def.id)
       const base = live ?? { ...def, percentage: 0, status: derived }
@@ -123,8 +144,8 @@ export function useCalculationSteps(
         return { ...base, status: derived, percentage: 100 }
       }
       return { ...base, status: derived, percentage: 0 }
-    }),
-  )
+    })
+  })
 
   const activeStepIndex = computed(() =>
     resolvedRows.value.findIndex((s) => s.status === 'running'),
