@@ -67,24 +67,27 @@ export const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | '
 
 export function useCalculationSteps(
   liveSteps: () => CalculationStep[],
-  /** 外部传入的后端节点状态映射（函数 getter 或 Ref），供步骤状态推导 */
-  nodeStatusMapArg?: (() => Record<string, string>) | { value: Record<string, string> },
+  /** 外部传入的后端节点状态映射（支持 getter / Ref / 普通对象），供步骤状态推导 */
+  nodeStatusMapArg?: unknown,
   onTaskComplete?: () => void,
 ) {
   /** 如果外部传入了 nodeStatusMap 则使用它；否则从 liveSteps 的 backendNodeStatus 字段收集 */
   const nodeStatusMap = computed<Record<string, string>>(() => {
-    if (nodeStatusMapArg) {
-      // 支持函数 getter 或 Vue Ref
-      const m = typeof nodeStatusMapArg === 'function'
-        ? (nodeStatusMapArg as () => Record<string, string>)()
-        : (nodeStatusMapArg as { value: Record<string, string> }).value
-      return m ?? {}
+    if (nodeStatusMapArg !== undefined) {
+      let raw: unknown = nodeStatusMapArg
+      if (typeof nodeStatusMapArg === 'function') {
+        raw = (nodeStatusMapArg as () => unknown)()
+      }
+      if (raw && typeof raw === 'object' && 'value' in raw) {
+        return (raw as { value: Record<string, string> }).value ?? {}
+      }
+      return (raw as Record<string, string> | null) ?? {}
     }
     // fallback: 从 liveSteps 中收集每个步骤的 backendNodeStatus
     const map: Record<string, string> = {}
     for (const s of liveSteps()) {
       if (s.backendNodeStatus !== undefined) {
-        map[s.id] = s.backendNodeStatus
+        map[String(s.id)] = s.backendNodeStatus
       }
     }
     return map

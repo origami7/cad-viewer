@@ -6,6 +6,7 @@
       :steps="steps"
       :logs="logs"
       :sub-step-status-map="subStepStatusMap"
+      :node-status-map="nodeStatusMap"
       :input-text="inputText"
       :chat-mode="chatMode"
       :generating-bill="generatingBill"

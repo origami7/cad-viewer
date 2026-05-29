@@ -99,6 +99,7 @@ import {
   useLogGroups,
   useExpandedSteps,
 } from '@/composables/drawing-page'
+import type { MaybeRefOrGetter } from 'vue'
 import type {
   ChatMessage,
   TableCardData,
@@ -114,12 +115,14 @@ const props = defineProps<{
   messages: ChatMessage[]
   steps: CalculationStep[]
   logs: SubTaskLog[]
-  subStepStatusMap: Record<string, Record<string, SubStep>>
+  subStepStatusMap: Record<number, Record<string, SubStep>>
   inputText: string
   chatMode: ChatMode
   generatingBill: boolean
   placeholder?: string
   projectId: number
+  /** 后端节点状态映射，供步骤状态推导 */
+  nodeStatusMap?: MaybeRefOrGetter<Record<string, string>>
 }>()
 
 const emit = defineEmits<{
@@ -151,7 +154,7 @@ const {
   allStepsCompleted,
 } = useCalculationSteps(
   () => props.steps,
-  undefined,
+  () => props.nodeStatusMap,
   () => emit('task-complete'),
 )
 
