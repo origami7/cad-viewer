@@ -106,6 +106,7 @@ export function useConversations() {
       role: 'assistant',
       content: '',
       createdAt: new Date(),
+      sources: undefined,
     })
     activeMessages.value.push(aiMessage)
 
@@ -165,7 +166,10 @@ export function useConversations() {
               aiMessage.content += data.text ?? ''
             }
             else if (data.type === 'done') {
-              // 不调用 ctrl.abort()，让它自然触发 onclose → resolve()
+              // 完整回答接收完毕，将来源文档信息附加到消息上
+              if (data.sources) {
+                aiMessage.sources = data.sources
+              }
             }
           }
           catch {

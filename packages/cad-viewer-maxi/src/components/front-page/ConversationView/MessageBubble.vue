@@ -19,23 +19,58 @@
         <span class="dot" />
         <span class="dot" />
       </div>
-      <div v-else class="bubble-text markdown-body" v-html="renderedContent" />
+      <template v-else>
+        <div class="bubble-text markdown-body" v-html="renderedContent" />
+
+        <!-- 来源下拉 -->
+        <div v-if="sources && sources.length > 0" class="sources-section">
+          <button class="sources-toggle" @click="sourcesOpen = !sourcesOpen">
+            <svg
+              class="toggle-icon"
+              :class="{ rotated: sourcesOpen }"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" stroke-linecap="round" stroke-linejoin="round"/>
+              <polyline points="13,2 13,8 20,8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            参考文档 ({{ sources.length }})
+          </button>
+          <Transition name="sources-expand">
+            <ul v-if="sourcesOpen" class="sources-list">
+              <li v-for="source in sources" :key="source.id" class="source-item">
+                <span class="source-badge">{{ source.id }}: {{ source.doc_name }}</span>
+              </li>
+            </ul>
+          </Transition>
+        </div>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
+import type { Source } from '@/types/conversation'
 
 const props = defineProps<{
   role: 'user' | 'assistant'
   content: string
   isLoading?: boolean
+  sources?: Source[]
 }>()
 
 const isLoading = computed(() => props.isLoading ?? false)
+const sourcesOpen = ref(false)
 
 const md = new MarkdownIt({
   html: false,
@@ -300,6 +335,85 @@ const renderedContent = computed(() => md.render(props.content))
 }
 .bubble-assistant .markdown-body :deep(a) {
   color: #3761ff;
+}
+
+/* ── Sources section ─────────────────────────────────────────── */
+.sources-section {
+  margin-top: 8px;
+}
+
+.sources-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #f9fafb;
+  color: #6b7280;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sources-toggle:hover {
+  color: #3761ff;
+  border-color: #3761ff;
+  background: #f0f7ff;
+}
+
+.toggle-icon {
+  transition: transform 0.2s ease;
+}
+
+.toggle-icon.rotated {
+  transform: rotate(180deg);
+}
+
+.sources-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.source-item {
+  display: flex;
+  align-items: center;
+}
+
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: #f0f7ff;
+  color: #3761ff;
+  border: 1px solid #dde7ff;
+}
+
+.sources-expand-enter-active {
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+.sources-expand-enter-from {
+  opacity: 0;
+  max-height: 0;
+}
+.sources-expand-enter-to {
+  opacity: 1;
+  max-height: 300px;
+}
+.sources-expand-leave-active {
+  transition: all 0.15s ease;
+  overflow: hidden;
+}
+.sources-expand-leave-to {
+  opacity: 0;
+  max-height: 0;
 }
 
 .markdown-body :deep(hr) {

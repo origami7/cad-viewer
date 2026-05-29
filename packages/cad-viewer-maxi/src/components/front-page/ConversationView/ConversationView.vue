@@ -7,6 +7,7 @@
             :role="msg.role"
             :content="msg.content"
             :is-loading="msg.content === '' && msg.role === 'assistant' && sending"
+            :sources="msg.sources"
           />
         </div>
       </TransitionGroup>
