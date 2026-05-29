@@ -1,16 +1,13 @@
 <template>
   <div class="chat-sidebar" :class="{ 'chat-sidebar--dragging': isDragging }" :style="{ width: sidebarWidth + 'px' }">
-    <!-- 全局透明遮罩层（拖拽时激活，防止 canvas 等元素吞噬事件） -->
     <div v-if="isDragging" class="resize-overlay" />
 
-    <!-- 侧边栏顶部操作条 -->
     <div class="sidebar-header">
       <el-icon class="back-btn" @click="emit('back')">
         <Back />
       </el-icon>
     </div>
 
-    <!-- 统一消息流 -->
     <div class="chat-content">
       <div class="chat-messages" ref="messagesContainerRef">
         <div
@@ -72,7 +69,6 @@
         </div>
       </div>
 
-      <!-- 底部输入框 -->
       <div class="input-section">
         <QuickActionsCapsules
           :all-steps-completed="allStepsCompleted"
@@ -93,14 +89,9 @@
         />
       </div>
 
-      <!-- 拖拽手柄 -->
-      <div
-        class="resize-handle"
-        @mousedown.prevent="onResizeStart"
-      />
+      <div class="resize-handle" @mousedown.prevent="onResizeStart" />
     </div>
 
-    <!-- 风险报告弹窗（Teleport 到 body） -->
     <RiskReportModal
       v-if="riskModalVisible"
       :project-id="projectId"
@@ -110,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { Back } from '@element-plus/icons-vue'
 import RiskReportModal from './RiskReportModal.vue'
 import {
@@ -124,13 +115,17 @@ import {
   QuickActionsCapsules,
   ChatInputSection,
 } from './chat-sidebar'
+import {
+  useSidebarResize,
+  useCalculationSteps,
+  useLogGroups,
+  useExpandedSteps,
+} from '@/composables/drawing-page'
 import type {
   ChatMessage,
   TableCardData,
   CalculationStep,
-  StepStatus,
   SubTaskLog,
-  LogGroup,
   ChatMode,
 } from '@/types/chat-sidebar'
 
@@ -164,168 +159,37 @@ const emit = defineEmits<{
   'open-table': [card: TableCardData]
 }>()
 
-// ─── Fixed 5-step plan ───────────────────────────────────────────────────────
-
-const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTime'>[] = [
-  { id: 'drawing-pre',              name: '预处理',         timeWindow: 0, estimatedDuration: 20  },
-  { id: 'drawing-split',            name: '图纸划分',       timeWindow: 0, estimatedDuration: 120 },
-  { id: 'circuit_detection_node', name: '构件识别',       timeWindow: 0, estimatedDuration: 60  },
-  { id: 'inference-property',       name: '属性规格推理',   timeWindow: 0, estimatedDuration: 120 },
-  { id: 'other-component-complete', name: '其他构件生成',   timeWindow: 0, estimatedDuration: 120 },
-]
-
-// ─── Running 步骤进度动画 ────────────────────────────────────────────────────
-
-const ANIM_TARGET = 90
-let _rafId: number | null = null
-const _simProgress = reactive<Record<string, number>>({})
-
-function _tick() {
-  const now = Date.now()
-  let dirty = false
-  resolvedRows.value.forEach((row) => {
-    if (row.status === 'running' && row.startTime) {
-      const elapsed = (now - row.startTime) / 1000
-      const raw = Math.min((elapsed / row.estimatedDuration) * ANIM_TARGET, ANIM_TARGET)
-      const prev = _simProgress[row.id] ?? 0
-      if (Math.abs(raw - prev) > 0.1) {
-        _simProgress[row.id] = raw
-        dirty = true
-      }
-    }
-  })
-  if (dirty) {
-    Object.assign(_simProgress, {})
-  }
-  _rafId = requestAnimationFrame(_tick)
-}
-
-onMounted(() => {
-  _rafId = requestAnimationFrame(_tick)
-})
-
-onUnmounted(() => {
-  if (_rafId !== null) cancelAnimationFrame(_rafId)
-})
-
-// ─── Overview table ─────────────────────────────────────────────────────────
-
-const resolvedRows = computed(() =>
-  STEP_DEFINITIONS.map((def) => {
-    const live = props.steps.find((s) => s.id === def.id)
-    const base = live ?? { ...def, percentage: 0, status: 'pending' as StepStatus }
-    if (base.status === 'running') {
-      return { ...base, percentage: Math.round(_simProgress[def.id] ?? 0) }
-    }
-    return base
-  }),
-)
-
-const activeStepIndex = computed(() =>
-  resolvedRows.value.findIndex((s) => s.status === 'running'),
-)
-
-const allStepsCompleted = computed(() =>
-  resolvedRows.value.every((s) => s.status === 'completed'),
-)
-
-watch(allStepsCompleted, (done) => {
-  if (done) emit('task-complete')
-})
-
-const overallPercentage = computed(() => {
-  const rows = resolvedRows.value
-  if (rows.length === 0) return 0
-  const total = rows.reduce((sum, r) => sum + r.estimatedDuration, 0)
-  if (total === 0) return 0
-  const done = rows.reduce(
-    (sum, r) => sum + (r.percentage / 100) * r.estimatedDuration,
-    0,
-  )
-  return Math.round((done / total) * 100)
-})
-
-const etaSeconds = computed(() => {
-  const rows = resolvedRows.value
-  const active = rows[activeStepIndex.value]
-  if (!active) return 0
-  const remaining = rows.slice(activeStepIndex.value).reduce(
-    (sum, r) =>
-      sum + (r.status === 'completed' ? 0 : ((100 - r.percentage) / 100) * r.estimatedDuration),
-    0,
-  )
-  return Math.max(0, Math.ceil(remaining))
-})
-
-const etaDisplay = computed(() => {
-  const s = etaSeconds.value
-  if (s === 0) return '—'
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  const rem = s % 60
-  return rem > 0 ? `约${m}分${rem}秒` : `约${m}分钟`
-})
-
-// ─── Log grouping ────────────────────────────────────────────────────────────
-
-const initLogs = computed(() => props.logs.filter((l) => l.level === 0 && !l.stepId))
-
-const stepLogGroups = computed((): LogGroup[] => {
-  return resolvedRows.value
-    .filter((row) => row.status !== 'pending')
-    .map((row) => {
-      const matched = props.logs
-        .filter((l) => l.stepId === row.id && l.level === 2)
-        .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
-      return {
-        id: row.id,
-        name: row.name,
-        status: row.status,
-        logs: matched.slice(0, 1),
-      }
-    })
-})
-
-// ─── 展开状态管理 ────────────────────────────────────────────────────────────
-
-const expandedSteps = reactive(new Set<number>())
-
-function toggleStep(index: number) {
-  if (expandedSteps.has(index)) expandedSteps.delete(index)
-  else expandedSteps.add(index)
-}
-
-watch(
-  () => props.steps.map((s) => s.status),
-  (newStatuses, oldStatuses) => {
-    if (!newStatuses) return
-    newStatuses.forEach((status, idx) => {
-      if (status === 'running') {
-        expandedSteps.add(idx)
-        if (idx > 0 && oldStatuses?.[idx - 1] === 'completed') {
-          expandedSteps.delete(idx - 1)
-        }
-      }
-      else if (status === 'completed') {
-        expandedSteps.add(idx)
-      }
-      else if (status === 'failed') {
-        expandedSteps.add(idx)
-      }
-    })
-  },
-  { deep: true },
-)
-
-// ─── 拖拽调整宽度 ───────────────────────────────────────────────────────────
-
-import { useSidebarResize } from '@/composables/drawing-page'
+// ─── Composable: 拖拽宽度 ────────────────────────────────────────────────────
 
 const { width: sidebarWidth, isDragging, startResize: onResizeStart } = useSidebarResize({
   initial: 380,
   min: 300,
   max: 800,
 })
+
+// ─── Composable: 步骤状态与进度动画 ─────────────────────────────────────────
+// 解构到顶层，模板中 Vue 自动解包 ComputedRef
+
+const {
+  resolvedRows,
+  overallPercentage,
+  etaDisplay,
+  allStepsCompleted,
+} = useCalculationSteps(
+  () => props.steps,
+  () => emit('task-complete'),
+)
+
+// ─── Composable: 日志分组 ────────────────────────────────────────────────────
+
+const { initLogs, stepLogGroups } = useLogGroups(
+  () => resolvedRows.value,
+  () => props.logs,
+)
+
+// ─── Composable: 展开状态 ────────────────────────────────────────────────────
+
+const { expandedSteps, toggleStep } = useExpandedSteps(() => resolvedRows.value)
 
 // ─── 风险报告弹窗 ───────────────────────────────────────────────────────────
 
@@ -373,7 +237,6 @@ watch(
 </script>
 
 <style scoped>
-/* ── 侧边栏基础 ─────────────────────────────────────────────────────────── */
 .chat-sidebar {
   height: 100vh;
   background-color: #ffffff;
@@ -452,7 +315,6 @@ watch(
 
 .chat-messages::-webkit-scrollbar { display: none; }
 
-/* ── 底部输入框 ─────────────────────────────────────────────────────────── */
 .input-section {
   width: 100%;
   padding: 12px 16px 16px;
