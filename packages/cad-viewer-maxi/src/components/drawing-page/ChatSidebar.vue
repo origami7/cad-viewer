@@ -66,7 +66,6 @@
           :generating-bill="generatingBill"
           @ai-fix="emit('ai-fix')"
           @export-bill="emit('export-bill')"
-          @open-ifc-viewer="emit('open-ifc-viewer')"
         />
         <ChatInputSection
           :model-value="inputText"
@@ -132,7 +131,6 @@ const emit = defineEmits<{
   'task-complete': []
   'update:chatMode': [mode: ChatMode]
   'open-excel': [url: string, title?: string]
-  'open-ifc-viewer': []
   'open-table': [card: TableCardData]
 }>()
 

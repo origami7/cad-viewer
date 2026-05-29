@@ -16,7 +16,6 @@
       @update:chat-mode="chatMode = $event"
       @export-bill="handleExportBill"
       @open-excel="modals.excel.open"
-      @open-ifc-viewer="modals.ifc.open"
       @open-table="modals.table.open"
       @ai-fix="modals.risk.open"
       @task-complete="hasCompletedTask = true"
@@ -41,6 +40,16 @@
         @create="onViewerCreate"
         base-url="https://cdn.jsdelivr.net/gh/mlightcad/cad-data@main/"
       />
+
+      <!-- 三维模型查看胶囊按钮（悬浮在画布右上角） -->
+      <button
+        class="capsule-btn capsule-btn--ifc"
+        :disabled="!allStepsCompleted"
+        @click="modals.ifc.open"
+      >
+        <span>三维模型查看</span>
+        <el-icon><ArrowRight /></el-icon>
+      </button>
     </div>
 
     <!-- Excel 查看弹窗（叠加在 CAD 上方） -->
@@ -84,6 +93,7 @@ import {
 import { AcGeBox2d } from '@mlightcad/data-model'
 import { MlCadViewer } from '@mlightcad/cad-viewer'
 import { ElMessage } from 'element-plus'
+import { ArrowRight } from '@element-plus/icons-vue'
 import { onUnmounted, ref } from 'vue'
 import { AcApQuitCmd } from '../commands'
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
@@ -104,6 +114,7 @@ import {
   clearAllBBoxes,
   useDrawingModals,
   useCalculationTask,
+  useCalculationSteps,
   useQtoExport,
 } from '../composables/drawing-page'
 import {
@@ -146,6 +157,11 @@ const {
 
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
 const hasCompletedTask = ref(false)
+
+const { allStepsCompleted } = useCalculationSteps(
+  () => steps.value,
+  () => { hasCompletedTask.value = true },
+)
 
 /** 对话模式：text2sql 查询数据报表，或 qa 图纸问答检索知识库 */
 const chatMode = ref<ChatMode>('qa')
@@ -623,5 +639,49 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   right: 0 !important;
   bottom: 0 !important;
   width: 100% !important;
+}
+
+/* ── 三维模型查看胶囊按钮（悬浮在画布右上角） ────────────────────── */
+.capsule-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px;
+  background: #ffffff;
+  border: 1px solid #d9f7bf;
+  border-radius: 100px;
+  font-size: 13px;
+  color: #333;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
+  z-index: 10;
+}
+
+.capsule-btn:hover:not(:disabled) {
+  background: #52c41a;
+  border-color: #52c41a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(82, 196, 26, 0.3);
+}
+
+.capsule-btn:hover:not(:disabled) .el-icon {
+  transform: translateX(2px);
+}
+
+.capsule-btn .el-icon {
+  font-size: 13px;
+  transition: transform 0.2s;
+}
+
+.capsule-btn:disabled {
+  background: #f5f5f5;
+  border-color: #e0e0e0;
+  color: #aaa;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 </style>

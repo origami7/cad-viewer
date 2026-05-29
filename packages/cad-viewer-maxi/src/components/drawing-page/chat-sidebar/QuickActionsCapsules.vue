@@ -13,14 +13,6 @@
       <el-icon v-if="!generatingBill"><ArrowRight /></el-icon>
       <el-icon v-else class="is-loading"><Loading /></el-icon>
     </button>
-    <button
-      class="capsule-btn capsule-btn--ifc"
-      :disabled="!allStepsCompleted"
-      @click="emit('open-ifc-viewer')"
-    >
-      <span>三维模型查看</span>
-      <el-icon><ArrowRight /></el-icon>
-    </button>
   </div>
 </template>
 
@@ -35,7 +27,6 @@ defineProps<{
 const emit = defineEmits<{
   'ai-fix': []
   'export-bill': []
-  'open-ifc-viewer': []
 }>()
 </script>
 
@@ -94,14 +85,4 @@ const emit = defineEmits<{
   color: #aaa;
 }
 
-/* ── IFC 三维查看胶囊 ────────────────────────────────────────────── */
-.capsule-btn--ifc {
-  border-color: #d9f7bf;
-}
-
-.capsule-btn--ifc:hover:not(:disabled) {
-  background: #52c41a;
-  border-color: #52c41a;
-  box-shadow: 0 2px 8px rgba(82, 196, 26, 0.3);
-}
 </style>
