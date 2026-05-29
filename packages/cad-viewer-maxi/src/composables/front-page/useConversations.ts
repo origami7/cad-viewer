@@ -9,7 +9,7 @@ import {
   type ChatProjectRecord,
   type UserRecord,
 } from '@/api/chatproject'
-import { authToken } from '@/store'
+import { authToken, user } from '@/store'
 import type { Message } from '@/types/conversation'
 
 function parseRecordToMessage(record: UserRecord): Message {
@@ -151,7 +151,7 @@ export function useConversations() {
         body: JSON.stringify({
           user_question: question,
           project_id: convId,
-          user_id: 'test_user_001',
+          user_id: String(user.id),
           top_k: 5,
         }),
         signal: ctrl.signal,
