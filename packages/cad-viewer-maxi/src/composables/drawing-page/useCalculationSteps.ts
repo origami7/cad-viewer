@@ -13,10 +13,34 @@ import type { CalculationStep, StepStatus } from '@/types/chat-sidebar'
 
 const ANIM_TARGET = 90
 
+// 后端原始状态码
+export type BackendStatus = '0' | '1' | '2' | '3'
+
+/**
+ * 从一组后端节点状态推导前端步骤状态。
+ * 优先级规则（从高到低）：
+ *   1. failed  ：任一节点为 '3' → failed
+ *   2. running ：无 failed，但有 '2'（running）或部分 '0'（等待中）→ running
+ *   3. completed：所有节点均为 '1' → completed
+ *   4. pending ：所有节点均为 '0' → pending
+ */
+export function deriveStatus(statuses: BackendStatus[]): StepStatus {
+  if (statuses.some((s) => s === '3')) return 'failed'
+  if (statuses.some((s) => s === '2') || statuses.some((s) => s === '0')) return 'running'
+  if (statuses.every((s) => s === '1')) return 'completed'
+  return 'pending'
+}
+
 export const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | 'startTime'>[] = [
-  { id: 'drawing-split',           name: '预处理',       timeWindow: 0, estimatedDuration: 140 },
-  { id: 'circuit_detection_node', name: '主体构件识别',  timeWindow: 0, estimatedDuration: 60  },
-  { id: 'inference-property',     name: '属性规格推理',  timeWindow: 0, estimatedDuration: 120 },
+  {
+    id: 'drawing-split',
+    name: '预处理',
+    timeWindow: 0,
+    estimatedDuration: 140,
+    backendNodes: ['drawing-pre', 'drawing-split', 'anchor_detection_node'],
+  },
+  { id: 'circuit_detection_node', name: '主体构件识别', timeWindow: 0, estimatedDuration: 60 },
+  { id: 'inference-property',     name: '属性规格推理', timeWindow: 0, estimatedDuration: 120 },
   { id: 'other-component-complete', name: '其他构件生成', timeWindow: 0, estimatedDuration: 120 },
 ]
 
@@ -24,8 +48,21 @@ export const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | '
 
 export function useCalculationSteps(
   liveSteps: () => CalculationStep[],
+  nodeStatusMapArg: (() => Record<string, string>) | undefined = undefined,
   onTaskComplete?: () => void,
 ) {
+  /** 如果外部传入了 nodeStatusMap 则使用它；否则从 liveSteps 的 backendNodeStatus 字段收集 */
+  const nodeStatusMap = computed<Record<string, string>>(() => {
+    if (nodeStatusMapArg) return nodeStatusMapArg()
+    // fallback: 从 liveSteps 中收集每个步骤的 backendNodeStatus
+    const map: Record<string, string> = {}
+    for (const s of liveSteps()) {
+      if (s.backendNodeStatus !== undefined) {
+        map[s.id] = s.backendNodeStatus
+      }
+    }
+    return map
+  })
   /** 每个 running 步骤的模拟进度 */
   const _simProgress = reactive<Record<string, number>>({})
 
@@ -64,12 +101,25 @@ export function useCalculationSteps(
 
   const resolvedRows = computed<CalculationStep[]>(() =>
     STEP_DEFINITIONS.map((def) => {
+      const nodes = def.backendNodes ?? [def.id]
+      const statuses = nodes
+        .map((n) => (nodeStatusMap.value[n] as BackendStatus) ?? '0')
+        .filter(Boolean)
+
+      const derived = statuses.length > 0
+        ? deriveStatus(statuses)
+        : 'pending'
+
       const live = liveSteps().find((s) => s.id === def.id)
-      const base = live ?? { ...def, percentage: 0, status: 'pending' as StepStatus }
-      if (base.status === 'running') {
-        return { ...base, percentage: Math.round(_simProgress[def.id] ?? 0) }
+      const base = live ?? { ...def, percentage: 0, status: derived }
+
+      if (derived === 'running') {
+        return { ...base, status: derived, percentage: Math.round(_simProgress[def.id] ?? 0) }
       }
-      return base
+      if (derived === 'completed') {
+        return { ...base, status: derived, percentage: 100 }
+      }
+      return { ...base, status: derived, percentage: 0 }
     }),
   )
 

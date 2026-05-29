@@ -153,6 +153,7 @@ const {
   seedProgress,
   setOnCanvasReady,
   buildBillTreeFromComponent,
+  nodeStatusMap,
 } = useCalculationTask()
 
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
@@ -160,6 +161,7 @@ const hasCompletedTask = ref(false)
 
 const { allStepsCompleted } = useCalculationSteps(
   () => steps.value,
+  () => nodeStatusMap.value,
   () => { hasCompletedTask.value = true },
 )
 

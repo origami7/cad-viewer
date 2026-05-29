@@ -16,26 +16,13 @@ import type {
   ProjectComponentResponse,
 } from '@/api/project'
 import type { CalculationStep, SubTaskLog, StepStatus, BillNode } from '@/types/chat-sidebar'
-import { STEP_DEFINITIONS } from './useCalculationSteps'
+import { STEP_DEFINITIONS, deriveStatus } from './useCalculationSteps'
 
 // ─── 常量 ─────────────────────────────────────────────────────────────────────
 
 const POLL_INTERVAL = 15000
 const COMPONENT_POLL_INTERVAL = 10000
 const MAX_RETRIES = 3
-
-// ─── 状态映射 ─────────────────────────────────────────────────────────────────
-
-function backendStatusToPercentage(status: string): number {
-  return status === '1' ? 100 : 0
-}
-
-function backendStatusToStepStatus(status: string): StepStatus {
-  if (status === '1') return 'completed'
-  if (status === '2') return 'running'
-  if (status === '3') return 'failed'
-  return 'pending'
-}
 
 // ─── 步骤文案 ─────────────────────────────────────────────────────────────────
 
@@ -63,6 +50,8 @@ export function useCalculationTask() {
   const billTree = ref<BillNode[]>([])
   const componentData = ref<ProjectComponentResponse | null>(null)
   const billLoading = ref(false)
+  /** 所有后端节点状态映射（后端节点 id → 状态码），供 useCalculationSteps 推导步骤状态 */
+  const nodeStatusMap = ref<Record<string, string>>({})
 
   // ─── 轮询控制变量（模块闭包内，不泄漏） ─────────────────────────────────
 
@@ -84,110 +73,6 @@ export function useCalculationTask() {
 
   function setOnCanvasReady(cb: () => void) {
     _onCanvasReady = cb
-  }
-
-  // ─── 步骤更新 ───────────────────────────────────────────────────────────
-
-  function applyStepUpdate(
-    stepId: string,
-    percentage: number,
-    info: string | undefined,
-    status: StepStatus,
-  ) {
-    const arr = [...steps.value]
-    const idx = arr.findIndex((s) => s.id === stepId)
-
-    const stepDef = STEP_DEFINITIONS.find((d) => d.id === stepId)
-    const existing = idx >= 0 ? arr[idx] : null
-
-    const entry: CalculationStep = {
-      id: stepId,
-      name: stepDef?.name ?? stepId,
-      timeWindow: stepDef?.timeWindow ?? 0,
-      estimatedDuration: stepDef?.estimatedDuration ?? 20,
-      percentage,
-      status,
-      startTime:
-        status === 'running' && existing?.status !== 'running'
-          ? Date.now()
-          : existing?.startTime,
-    }
-
-    if (idx >= 0) arr[idx] = entry
-    else arr.push(entry)
-
-    steps.value = arr
-
-    // ── 日志管理 ──────────────────────────────────────────────────────────
-
-    const logTitle = info ?? STEP_LOG_MESSAGES[stepId] ?? ''
-    const existingIdx = logs.value.findIndex((l) => l.stepId === stepId && l.level === 2)
-
-    if (status === 'running') {
-      if (existingIdx === -1) {
-        logs.value = [
-          ...logs.value,
-          {
-            title: logTitle,
-            type: 'loading',
-            level: 2,
-            timestamp: new Date().toISOString(),
-            stepId,
-          },
-        ]
-      }
-      else if (info) {
-        const arr2 = [...logs.value]
-        arr2[existingIdx] = { ...arr2[existingIdx], title: info }
-        logs.value = arr2
-      }
-    }
-    else if (status === 'completed') {
-      const successMsg = STEP_SUCCESS_MESSAGES[stepId] ?? info ?? logTitle
-      if (existingIdx === -1) {
-        logs.value = [
-          ...logs.value,
-          {
-            title: successMsg,
-            type: 'success',
-            level: 2,
-            timestamp: new Date().toISOString(),
-            stepId,
-          },
-        ]
-      }
-      else {
-        const arr2 = [...logs.value]
-        arr2[existingIdx] = { ...arr2[existingIdx], type: 'success', title: successMsg }
-        logs.value = arr2
-      }
-    }
-    else if (status === 'failed') {
-      const errorMsg = info ?? '该步骤执行失败'
-      if (existingIdx === -1) {
-        logs.value = [
-          ...logs.value,
-          {
-            title: errorMsg,
-            type: 'error',
-            level: 2,
-            timestamp: new Date().toISOString(),
-            stepId,
-          },
-        ]
-      }
-      else {
-        const arr2 = [...logs.value]
-        arr2[existingIdx] = { ...arr2[existingIdx], type: 'error', title: errorMsg }
-        logs.value = arr2
-      }
-    }
-
-    // drawing-split 完成时触发 canvasReady（仅一次）
-    if (stepId === 'drawing-split' && status === 'completed' && !canvasReadyCalled) {
-      canvasReadyCalled = true
-      _onCanvasReady?.()
-    }
   }
 
   // ─── getComponent 独立轮询 ─────────────────────────────────────────────
@@ -228,6 +113,119 @@ export function useCalculationTask() {
     }
   }
 
+  // ─── 步骤同步 ───────────────────────────────────────────────────────────
+
+  /**
+   * 根据后端 details 批量构建 steps.value。
+   * 每个后端节点状态写入 steps 中对应步骤的 backendNodeStatus 字段；
+   * 步骤的最终 status 由 deriveStatus() 根据 backendNodes 推导得出。
+   *
+   * 同时维护 logs：仅在状态首次进入 running/completed/failed 时追加/更新一条日志。
+   */
+  function syncSteps(details: ProjectWorkflowDetail[]) {
+    const nodeMap: Record<string, string> = {}
+    for (const d of details) {
+      if (d.node) nodeMap[d.node] = d.status
+    }
+
+    nodeStatusMap.value = nodeMap
+
+    const prevSteps = steps.value
+
+    const newSteps: CalculationStep[] = STEP_DEFINITIONS.map((def) => {
+      const nodes = def.backendNodes ?? [def.id]
+      const statuses = nodes
+        .map((n) => (nodeMap[n] as '0' | '1' | '2' | '3') ?? '0')
+        .filter(Boolean)
+
+      const derived: StepStatus =
+        statuses.length > 0 ? deriveStatus(statuses) : 'pending'
+
+      const prev = prevSteps.find((s) => s.id === def.id)
+      const prevStatus = prev?.status
+
+      return {
+        ...def,
+        backendNodeStatus: nodeMap[def.id] ?? '0',
+        percentage: derived === 'completed' ? 100 : prev?.percentage ?? 0,
+        status: derived,
+        startTime:
+          derived === 'running' && prevStatus !== 'running'
+            ? Date.now()
+            : prev?.startTime,
+      }
+    })
+
+    steps.value = newSteps
+
+    for (const step of newSteps) {
+      const prev = prevSteps.find((s) => s.id === step.id)
+      const prevStatus = prev?.status
+      const existing = logs.value.find((l) => l.stepId === step.id && l.level === 2)
+
+      if (step.status === 'running' && prevStatus !== 'running') {
+        if (!existing) {
+          logs.value = [
+            ...logs.value,
+            {
+              title: STEP_LOG_MESSAGES[step.id] ?? '',
+              type: 'loading',
+              level: 2,
+              timestamp: new Date().toISOString(),
+              stepId: step.id,
+            },
+          ]
+        }
+      }
+      else if (step.status === 'completed' && prevStatus !== 'completed') {
+        const msg = STEP_SUCCESS_MESSAGES[step.id] ?? ''
+        if (!existing) {
+          logs.value = [
+            ...logs.value,
+            {
+              title: msg,
+              type: 'success',
+              level: 2,
+              timestamp: new Date().toISOString(),
+              stepId: step.id,
+            },
+          ]
+        }
+        else {
+          const arr = [...logs.value]
+          const idx = arr.indexOf(existing)
+          arr[idx] = { ...arr[idx], type: 'success', title: msg }
+          logs.value = arr
+        }
+        if (step.id === 'drawing-split' && !canvasReadyCalled) {
+          canvasReadyCalled = true
+          _onCanvasReady?.()
+        }
+      }
+      else if (step.status === 'failed' && prevStatus !== 'failed') {
+        const errMsg = '该步骤执行失败'
+        if (!existing) {
+          logs.value = [
+            ...logs.value,
+            {
+              title: errMsg,
+              type: 'error',
+              level: 2,
+              timestamp: new Date().toISOString(),
+              stepId: step.id,
+            },
+          ]
+        }
+        else {
+          const arr = [...logs.value]
+          const idx = arr.indexOf(existing)
+          arr[idx] = { ...arr[idx], type: 'error', title: errMsg }
+          logs.value = arr
+        }
+      }
+    }
+  }
+
   // ─── 主轮询 ─────────────────────────────────────────────────────────────
 
   async function _poll(projectId: number) {
@@ -237,29 +235,26 @@ export function useCalculationTask() {
       const detail = await getProjectDetails(projectId)
       retryCount = 0
 
-      detail.details.forEach((d: ProjectWorkflowDetail) => {
-        if (d.node) {
-          applyStepUpdate(
-            d.node,
-            backendStatusToPercentage(d.status),
-            d.info ?? undefined,
-            backendStatusToStepStatus(d.status),
-          )
-        }
-      })
+      // 批量同步步骤状态
+      syncSteps(detail.details)
+
+      // 构建节点状态映射，供后续判断使用
+      const nodeMap: Record<string, string> = {}
+      for (const d of detail.details) {
+        if (d.node) nodeMap[d.node] = d.status
+      }
 
       const mainStepIds = STEP_DEFINITIONS.map((s) => s.id)
       const allMainDone = mainStepIds.every((stepId) => {
-        const found = detail.details.find((d: ProjectWorkflowDetail) => d.node === stepId)
-        return found ? found.status === '1' : false
+        const def = STEP_DEFINITIONS.find((s) => s.id === stepId)!
+        const nodes = def.backendNodes ?? [stepId]
+        return nodes.every((n) => nodeMap[n] === '1')
       })
-      const hasFailed = detail.details.some((d: ProjectWorkflowDetail) => d.status === '3')
+      const hasFailed = detail.details.some((d) => d.status === '3')
 
       // circuit_detection_node 进入 completed 时启动 getComponent 独立轮询
-      const componentStep = detail.details.find((d: ProjectWorkflowDetail) => d.node === 'circuit_detection_node')
-      const componentCompleted = componentStep?.status === '1'
-
-      if (componentCompleted && !componentPollStarted && !componentPollDone) {
+      const circuitCompleted = (nodeMap['circuit_detection_node'] ?? '0') === '1'
+      if (circuitCompleted && !componentPollStarted && !componentPollDone) {
         componentPollStarted = true
         billLoading.value = true
         pollComponentUntilDone(projectId)
@@ -454,6 +449,7 @@ export function useCalculationTask() {
     billTree,
     componentData,
     billLoading,
+    nodeStatusMap,
     // 控制
     startPolling,
     abortPolling,

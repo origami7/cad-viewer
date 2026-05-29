@@ -68,6 +68,17 @@ export interface CalculationStep {
   percentage: number
   status: StepStatus
   startTime?: number
+  /**
+   * 该前端步骤对应的后端节点列表。
+   * 前端状态由这些后端节点的综合状态推导得出（优先级：failed > running > completed > pending）。
+   * 例如：drawing-split 前端步骤由 drawing-pre、drawing-split、anchor_detection_node 三个后端节点共同决定。
+   */
+  backendNodes?: string[]
+  /**
+   * 该步骤对应的后端原始状态码。
+   * 由 useCalculationTask 在批量处理 details 时写入，格式为 '0'|'1'|'2'|'3'。
+   */
+  backendNodeStatus?: string
 }
 
 export interface SubTaskLog {
