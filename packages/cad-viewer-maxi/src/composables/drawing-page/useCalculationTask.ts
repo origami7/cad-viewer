@@ -30,22 +30,6 @@ const POLL_INTERVAL = 15000
 const COMPONENT_POLL_INTERVAL = 10000
 const MAX_RETRIES = 3
 
-// ─── 步骤文案 ─────────────────────────────────────────────────────────────────
-
-const STEP_LOG_MESSAGES: Record<number, string> = {
-  1: '图纸划分：正在进行楼层信息读取、图纸分割、自动定位，请稍后',
-  2: '构件识别：正在进行设备、管道、立管识别，请稍后',
-  3: '属性规格推理：正在进行设备、管道的属性规格推理，请稍后',
-  4: '其他构件生成：正在进行支架、套管等零星构件的推理，请稍后',
-}
-
-const STEP_SUCCESS_MESSAGES: Record<number, string> = {
-  1: '图纸划分：楼层信息读取成功，图纸分割和自动定位成功，下一步进行构件识别。',
-  2: '构件识别：设备识别成功，管道识别成功，立管识别成功，下一步进行属性规格的推理。',
-  3: '属性规格推理：设备规格推理成功，管道属性推理成功，立管构建成功，下一步进行其他构件生成。',
-  4: '其他构件生成：管件、支架、套管等推理成功。',
-}
-
 // ─── 子步骤定义 ─────────────────────────────────────────────────────────────────
 
 const SUB_STEP_DEFINITIONS: Record<number, { id: string; name: string }[]> = {
@@ -54,6 +38,21 @@ const SUB_STEP_DEFINITIONS: Record<number, { id: string; name: string }[]> = {
     { id: 'drawing-clean',    name: '图纸清洗' },
     { id: 'drawing-partition', name: '图纸划分' },
     { id: 'auto-location',    name: '自动定位' },
+  ],
+  2: [
+    { id: 'legend-pick',      name: '图例拾取' },
+    { id: 'plane-detect',     name: '平面构件识别' },
+    { id: 'riser-detect',     name: '立管识别' },
+    { id: 'circuit-infer',    name: '回路推理' },
+  ],
+  3: [
+    { id: 'drawing-parse',    name: '图纸解析' },
+    { id: 'info-extract',     name: '信息抽取' },
+    { id: 'attr-backfill',   name: '属性规格回填' },
+  ],
+  4: [
+    { id: 'other-infer',      name: '其他构件推理' },
+    { id: 'qto-summary',     name: '工程量汇总' },
   ],
 }
 
@@ -252,47 +251,15 @@ export function useCalculationTask() {
     for (const step of newSteps) {
       const prev = prevSteps.find((s) => s.id === step.id)
       const prevStatus = prev?.status
-      const existing = logs.value.find((l) => l.stepId === step.id && l.level === 2)
 
       if (step.status === 'running' && prevStatus !== 'running') {
         // 启动子步骤模拟
         if (SUB_STEP_DEFINITIONS[step.id]) {
           advanceSubSteps(step.id)
         }
-        if (!existing) {
-          logs.value = [
-            ...logs.value,
-            {
-              title: STEP_LOG_MESSAGES[step.id] ?? '',
-              type: 'loading',
-              level: 2,
-              timestamp: new Date().toISOString(),
-              stepId: step.id,
-            },
-          ]
-        }
       }
       else if (step.status === 'completed' && prevStatus !== 'completed') {
         resetSubSteps(step.id)
-        const msg = STEP_SUCCESS_MESSAGES[step.id] ?? ''
-        if (!existing) {
-          logs.value = [
-            ...logs.value,
-            {
-              title: msg,
-              type: 'success',
-              level: 2,
-              timestamp: new Date().toISOString(),
-              stepId: step.id,
-            },
-          ]
-        }
-        else {
-          const arr = [...logs.value]
-          const idx = arr.indexOf(existing)
-          arr[idx] = { ...arr[idx], type: 'success', title: msg }
-          logs.value = arr
-        }
         if (step.id === 1 && !canvasReadyCalled) {
           canvasReadyCalled = true
           _onCanvasReady?.()
@@ -300,25 +267,6 @@ export function useCalculationTask() {
       }
       else if (step.status === 'failed' && prevStatus !== 'failed') {
         resetSubSteps(step.id)
-        const errMsg = '该步骤执行失败'
-        if (!existing) {
-          logs.value = [
-            ...logs.value,
-            {
-              title: errMsg,
-              type: 'error',
-              level: 2,
-              timestamp: new Date().toISOString(),
-              stepId: step.id,
-            },
-          ]
-        }
-        else {
-          const arr = [...logs.value]
-          const idx = arr.indexOf(existing)
-          arr[idx] = { ...arr[idx], type: 'error', title: errMsg }
-          logs.value = arr
-        }
       }
     }
   }
