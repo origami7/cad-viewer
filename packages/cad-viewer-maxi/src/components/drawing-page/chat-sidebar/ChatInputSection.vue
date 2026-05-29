@@ -1,20 +1,5 @@
 <template>
   <div class="chat-input-wrapper">
-    <div class="mode-toggle-bar">
-      <span class="mode-toggle-label">模式</span>
-      <div class="mode-toggle-group">
-        <button
-          class="mode-toggle-btn"
-          :class="{ 'mode-toggle-btn--active': chatMode === 'text2sql' }"
-          @click="chatMode !== 'text2sql' && emit('update:chatMode', 'text2sql')"
-        >text2sql</button>
-        <button
-          class="mode-toggle-btn"
-          :class="{ 'mode-toggle-btn--active': chatMode === 'qa' }"
-          @click="chatMode !== 'qa' && emit('update:chatMode', 'qa')"
-        >图纸问答</button>
-      </div>
-    </div>
     <el-input
       :model-value="modelValue"
       type="textarea"
@@ -24,10 +9,26 @@
       class="chat-input"
       @update:model-value="emit('update:modelValue', $event)"
     />
-    <el-button type="primary" class="send-btn" @click="emit('send')">
-      <el-icon><Promotion /></el-icon>
-      发送
-    </el-button>
+
+    <!-- 底部操作栏：左侧模式切换，右侧发送按钮 -->
+    <div class="input-footer">
+      <div class="mode-toggle-group">
+        <button
+          class="mode-toggle-btn"
+          :class="{ 'mode-toggle-btn--active': chatMode === 'text2sql' }"
+          @click="chatMode !== 'text2sql' && emit('update:chatMode', 'text2sql')"
+        >智能问数</button>
+        <button
+          class="mode-toggle-btn"
+          :class="{ 'mode-toggle-btn--active': chatMode === 'qa' }"
+          @click="chatMode !== 'qa' && emit('update:chatMode', 'qa')"
+        >图纸问答</button>
+      </div>
+      <el-button type="primary" class="send-btn" @click="emit('send')">
+        <el-icon><Promotion /></el-icon>
+        发送
+      </el-button>
+    </div>
   </div>
 </template>
 
@@ -91,18 +92,12 @@ const emit = defineEmits<{
 }
 .send-btn .el-icon { margin-right: 6px; }
 
-/* ── 模式切换栏 ───────────────────────────────────────────────────── */
-.mode-toggle-bar {
+/* ── 底部操作栏 ───────────────────────────────────────────────────── */
+.input-footer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.mode-toggle-label {
-  font-size: 12px;
-  color: #999;
-  flex-shrink: 0;
+  justify-content: space-between;
+  margin-top: 8px;
 }
 
 .mode-toggle-group {
