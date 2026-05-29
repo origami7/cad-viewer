@@ -76,17 +76,9 @@
               </el-icon>
               <!-- qa tab: 删除按钮 -->
               <el-icon
-                v-else-if="activeHistoryTab === 'qa'"
-                class="history-delete"
-                @click.stop="handleQaDelete(item.id)"
-              >
-                <Delete />
-              </el-icon>
-              <!-- bim tab: 删除按钮 -->
-              <el-icon
                 v-else
                 class="history-delete"
-                @click.stop="handleBimDelete(index)"
+                @click.stop="handleQaDelete(item.id)"
               >
                 <Delete />
               </el-icon>
@@ -150,7 +142,6 @@
 
 <script setup lang="ts">
 import {
-  Box,
   Delete,
   Expand,
   Fold,
@@ -192,10 +183,15 @@ const toggleCollapse = () => {
 }
 
 // 导航菜单项（定义在前，供 activeHistoryTab 推导使用）
-const navItems = ref([
-  { title: '消防工程算量', icon: markRaw(Odometer), active: true, path: '/quantity' },
-  { title: '算量知识问答', icon: markRaw(QuestionFilled), active: false, path: '/qa' },
-  { title: 'BIM模型生成', icon: markRaw(Box), active: false, path: '/bim', disabled: true }
+const navItems = ref<Array<{
+  title: string
+  icon: ReturnType<typeof markRaw>
+  active: boolean
+  path: string
+  disabled?: boolean
+}>>([
+  { title: 'CAD图纸解析', icon: markRaw(Odometer), active: true, path: '/quantity' },
+  { title: '工程知识问答', icon: markRaw(QuestionFilled), active: false, path: '/qa' }
 ])
 
 // 当前历史标签页 - 由导航菜单 active 状态推导
@@ -203,7 +199,6 @@ const activeHistoryTab = computed(() => {
   const activeItem = navItems.value.find((item) => item.active)
   if (!activeItem) return 'project'
   if (activeItem.path === '/qa') return 'qa'
-  if (activeItem.path === '/bim') return 'bim'
   return 'project'
 })
 
@@ -260,9 +255,6 @@ const handleNavClick = (index: number) => {
     emit('login')
     return
   }
-  if (navItems.value[index].disabled) {
-    return
-  }
   navItems.value.forEach((item, i) => {
     item.active = i === index
   })
@@ -284,13 +276,6 @@ const handleUserCommand = (command: string) => {
   }
 }
 
-// BIM 仍用 mock 数据
-const bimHistoryItems = ref([
-  { title: '深圳南山区XX写字楼BIM模型', starred: false },
-  { title: '广州天河区XX购物中心BIM...', starred: true },
-  { title: '杭州西湖区XX酒店BIM模型...', starred: false }
-])
-
 // QA 历史记录：来自共享 composable
 const qaHistoryItems = computed(() =>
   props.qaConversations?.conversations.value ?? [],
@@ -302,8 +287,7 @@ const historyItems = computed(() => {
   if (activeHistoryTab.value === 'project') {
     return projectRecords.value.map((r) => ({ id: String(r.id), title: r.projectName }))
   }
-  if (activeHistoryTab.value === 'qa') return qaHistoryItems.value
-  return bimHistoryItems.value.map((item, idx) => ({ id: String(idx), title: item.title }))
+  return qaHistoryItems.value
 })
 
 const activeConvId = computed(() => props.qaConversations?.activeConversationId?.value ?? null)
@@ -347,11 +331,6 @@ async function handleQaDelete(id: string | number) {
   catch (err) {
     ElMessage.error(err instanceof Error ? err.message : '删除失败')
   }
-}
-
-// BIM 删除（mock）
-function handleBimDelete(index: number) {
-  bimHistoryItems.value.splice(index, 1)
 }
 
 // 删除项目（仅 project tab 下有效）
