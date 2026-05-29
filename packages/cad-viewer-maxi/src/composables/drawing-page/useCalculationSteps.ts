@@ -19,14 +19,15 @@ export type BackendStatus = '0' | '1' | '2' | '3'
 /**
  * 从一组后端节点状态推导前端步骤状态。
  * 优先级规则（从高到低）：
- *   1. failed  ：任一节点为 '3' → failed
- *   2. running ：无 failed，但有 '2'（running）或部分 '0'（等待中）→ running
- *   3. completed：所有节点均为 '1' → completed
- *   4. pending ：所有节点均为 '0' → pending
+ *   1. failed   ：任一节点为 '3' → failed
+ *   2. running  ：任一节点为 '2'（RUNNING）→ running
+ *   3. completed：所有节点均为 '1'（COMPLETE）→ completed
+ *   4. pending  ：所有节点均为 '0'（WAIT）→ pending
  */
 export function deriveStatus(statuses: BackendStatus[]): StepStatus {
+  if (statuses.length === 0) return 'pending'
   if (statuses.some((s) => s === '3')) return 'failed'
-  if (statuses.some((s) => s === '2') || statuses.some((s) => s === '0')) return 'running'
+  if (statuses.some((s) => s === '2')) return 'running'
   if (statuses.every((s) => s === '1')) return 'completed'
   return 'pending'
 }
