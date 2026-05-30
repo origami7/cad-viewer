@@ -105,3 +105,45 @@ export async function getRiskReportDetail(id: number): Promise<ProjectRiskReport
 
   return result.data
 }
+
+// ─── Risk Report Update ────────────────────────────────────────────────────────
+
+export interface ProjectRiskReportUpdateParams {
+  id: number
+  specification?: string
+  modelType?: string
+  installHeight?: string
+  systemType?: string
+}
+
+export interface ProjectRiskReportUpdateResponse {
+  code: number
+  msg: string
+  data: boolean
+}
+
+/**
+ * 更新风险报告中的构件信息（规格、型号、安装高度、系统类型）。
+ * 接口: POST /projectRiskReport/update
+ */
+export async function updateRiskReport(params: ProjectRiskReportUpdateParams): Promise<boolean> {
+  const response = await fetch(`${BASE_URL}/projectRiskReport/update`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(params),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: ProjectRiskReportUpdateResponse = await response.json()
+  if (result.code !== 200) {
+    throw new Error(result.msg || '修改失败')
+  }
+
+  return result.data
+}

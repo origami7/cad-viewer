@@ -101,13 +101,101 @@
         </div>
       </div>
     </Transition>
+
+    <!-- ── 构件类型确认修改弹窗 ─────────────────────────────────────────── -->
+    <Teleport to="body">
+      <Transition name="risk-modal">
+        <div v-if="modifyModalVisible" class="risk-modal-overlay" @click.self="modifyModalVisible = false">
+          <div class="risk-modal-box modify-modal-box">
+
+            <!-- Header -->
+            <div class="modal-header">
+              <div class="modal-title bold-title">构件类型确认</div>
+              <div class="modal-actions">
+                <button class="modal-close-btn" @click="modifyModalVisible = false">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Form Body -->
+            <div class="modify-form-body">
+              <div class="form-row">
+                <label class="form-label">规格</label>
+                <el-input
+                  v-model="modifyForm.specification"
+                  placeholder="请输入规格"
+                  class="form-input"
+                />
+              </div>
+              <div class="form-row">
+                <label class="form-label">型号</label>
+                <el-input
+                  v-model="modifyForm.modelType"
+                  placeholder="请输入型号"
+                  class="form-input"
+                />
+              </div>
+              <div class="form-row">
+                <label class="form-label">
+                  <span class="required-mark">*</span>安装高度
+                </label>
+                <el-select
+                  v-model="modifyForm.installHeight"
+                  placeholder="请选择安装高度"
+                  class="form-input"
+                >
+                  <el-option label="0.5m" value="0.5" />
+                  <el-option label="1.0m" value="1.0" />
+                  <el-option label="1.5m" value="1.5" />
+                  <el-option label="2.0m" value="2.0" />
+                  <el-option label="2.5m" value="2.5" />
+                  <el-option label="3.0m" value="3.0" />
+                  <el-option label="3.5m" value="3.5" />
+                  <el-option label="4.0m" value="4.0" />
+                </el-select>
+              </div>
+              <div class="form-row">
+                <label class="form-label">
+                  <span class="required-mark">*</span>系统类型
+                </label>
+                <el-select
+                  v-model="modifyForm.systemType"
+                  placeholder="请选择系统类型"
+                  class="form-input"
+                >
+                  <el-option label="给水系统" value="给水系统" />
+                  <el-option label="排水系统" value="排水系统" />
+                  <el-option label="消防系统" value="消防系统" />
+                  <el-option label="喷淋系统" value="喷淋系统" />
+                  <el-option label="中水系统" value="中水系统" />
+                </el-select>
+              </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="modify-form-footer">
+              <p class="form-tip">注：带星号的为必填项</p>
+              <div class="footer-btns">
+                <el-button @click="modifyModalVisible = false">取消</el-button>
+                <el-button type="primary" :loading="modifyLoading" @click="handleModifySubmit">确认</el-button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </Teleport>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ArrowLeft, ArrowRight, Loading } from '@element-plus/icons-vue'
-import { getRiskReportList, ProjectRiskReport } from '@/api/risk'
+import { ElMessage } from 'element-plus'
+import { getRiskReportList, updateRiskReport, ProjectRiskReport } from '@/api/risk'
 
 const props = defineProps<{
   projectId: number
@@ -120,6 +208,16 @@ const emit = defineEmits<{
 const loading = ref(false)
 const currentPage = ref(1)
 const pageSize = ref(10)
+
+const modifyModalVisible = ref(false)
+const modifyLoading = ref(false)
+const currentModifyRow = ref<ProjectRiskReport | null>(null)
+const modifyForm = ref({
+  specification: '',
+  modelType: '',
+  installHeight: '',
+  systemType: '',
+})
 
 interface ListData {
   records: ProjectRiskReport[]
@@ -181,8 +279,46 @@ function handlePageClick(p: number | string) {
 }
 
 function onModify(row: ProjectRiskReport) {
-  // TODO: 调用修改接口
-  console.log('[RiskReportModal] modify:', row)
+  currentModifyRow.value = row
+  modifyForm.value = {
+    specification: '',
+    modelType: '',
+    installHeight: '',
+    systemType: '',
+  }
+  modifyModalVisible.value = true
+}
+
+async function handleModifySubmit() {
+  if (!modifyForm.value.installHeight) {
+    ElMessage.warning('请选择安装高度')
+    return
+  }
+  if (!modifyForm.value.systemType) {
+    ElMessage.warning('请选择系统类型')
+    return
+  }
+  if (!currentModifyRow.value) return
+
+  modifyLoading.value = true
+  try {
+    await updateRiskReport({
+      id: currentModifyRow.value.id,
+      specification: modifyForm.value.specification || undefined,
+      modelType: modifyForm.value.modelType || undefined,
+      installHeight: modifyForm.value.installHeight,
+      systemType: modifyForm.value.systemType,
+    })
+    ElMessage.success('修改成功')
+    modifyModalVisible.value = false
+    fetchList()
+  }
+  catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '修改失败')
+  }
+  finally {
+    modifyLoading.value = false
+  }
 }
 
 function onIgnore(row: ProjectRiskReport) {
@@ -396,5 +532,69 @@ onMounted(() => {
 .risk-modal-leave-to .risk-modal-box {
   transform: scale(0.96);
   opacity: 0;
+}
+
+/* ── Modify Modal ──────────────────────────────────────────────────────────────── */
+.modify-modal-box {
+  width: auto;
+  min-width: 460px;
+  max-width: 520px;
+  height: auto;
+  border-radius: 12px;
+}
+
+.bold-title {
+  font-weight: 700;
+}
+
+.modify-form-body {
+  padding: 24px 28px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-label {
+  flex-shrink: 0;
+  width: 80px;
+  font-size: 14px;
+  color: #333;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.form-input {
+  flex: 1;
+}
+
+.required-mark {
+  color: #ff4d4f;
+  margin-right: 2px;
+  font-weight: 600;
+}
+
+.modify-form-footer {
+  padding: 8px 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-tip {
+  margin: 0;
+  font-size: 12px;
+  color: #999;
+}
+
+.footer-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 </style>

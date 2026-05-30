@@ -2,7 +2,7 @@
   <div class="progress-overview">
     <div class="overview-header">
       <span class="overview-title">计量进程</span>
-      <span class="overview-title">预计完成时间</span>
+      <span class="overview-title">预计耗时</span>
       <span class="overview-title">进度</span>
     </div>
     <div
