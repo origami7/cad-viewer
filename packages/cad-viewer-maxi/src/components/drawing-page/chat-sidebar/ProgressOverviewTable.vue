@@ -19,6 +19,9 @@
         <span v-if="row.status === 'completed'" class="cell-check">
           <el-icon><CircleCheck /></el-icon>
         </span>
+        <span v-else-if="row.status === 'running'" class="cell-loading">
+          <el-icon class="is-loading"><Loading /></el-icon>
+        </span>
         <span class="cell-name">{{ row.name }}</span>
       </div>
 
@@ -69,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { CircleCheck } from '@element-plus/icons-vue'
+import { CircleCheck, Loading } from '@element-plus/icons-vue'
 import type { CalculationStep } from '@/types/chat-sidebar'
 
 const props = defineProps<{
@@ -89,7 +92,7 @@ const props = defineProps<{
 }
 .overview-header {
   display: grid;
-  grid-template-columns: 95px 115px 1fr;
+  grid-template-columns: 95px 95px 1fr;
   gap: 4px;
   padding: 6px 8px;
   background: linear-gradient(135deg, #e8f1ff 0%, #dbeafe 100%);
@@ -103,7 +106,7 @@ const props = defineProps<{
 }
 .overview-row {
   display: grid;
-  grid-template-columns: 95px 115px 1fr;
+  grid-template-columns: 95px 95px 1fr;
   gap: 4px;
   align-items: center;
   padding: 6px 8px;
@@ -125,6 +128,7 @@ const props = defineProps<{
 .overview-cell--name { gap: 6px; font-weight: 500; }
 
 .cell-check .el-icon { color: #52c41a; font-size: 16px; }
+.cell-loading .el-icon { font-size: 16px; color: #3761ff; }
 
 .cell-name {
   font-size: 12px;
