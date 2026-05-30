@@ -124,6 +124,7 @@ import type {
   ChatMode,
 } from '@/types/chat-sidebar'
 import type { CanvasDto, ProjectCanvasResponse, ComponentDetailDto } from '../api/project'
+import type { LocationMarker } from '../composables/drawing-page'
 import {
   createBBox,
   clearAllBBoxes,
@@ -132,6 +133,7 @@ import {
   useCalculationSteps,
   useQtoExport,
   useBimExport,
+  useLocationMarkers,
 } from '../composables/drawing-page'
 import {
   getCanvas,
@@ -176,8 +178,8 @@ const {
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
 const hasCompletedTask = ref(false)
 
-// CAD 画布扫描效果：当任意步骤处于 running 状态时显示
-const scanning = computed(() => steps.value.some((s) => s.status === 'running'))
+// CAD 画布扫描效果：仅步骤1（预处理）running 时显示
+const scanning = computed(() => steps.value.some((s) => s.id === 1 && s.status === 'running'))
 
 const { allStepsCompleted } = useCalculationSteps(
   () => steps.value,
@@ -190,6 +192,12 @@ const chatMode = ref<ChatMode>('qa')
 
 /** 图纸问答多轮会话 ID（buzTaskId），由后端自动生成时返回 */
 const buzTaskId = ref<string | null>(null)
+
+// ─── 定位点标注 ───────────────────────────────────────────────────────
+const {
+  addLocationMarkers,
+  clearLocationMarkers,
+} = useLocationMarkers()
 
 // ─── 统一消息列表（role 区分 user / ai，isProgress 标记算量消息） ───────────
 const messages = ref<ChatMessage[]>([])
@@ -237,7 +245,7 @@ const onViewerCreate = () => {
 }
 
 /** 将 getCanvas 返回的图纸列表中的 picFrame 渲染为 BBox 边界框 */
-function renderPicFrameBBoxes(canvasList_: import('../api/project').CanvasDto[]) {
+function renderPicFrameBBoxes(canvasList_: CanvasDto[]) {
   clearAllBBoxes()
   let bboxCount = 0
   for (const canvas of canvasList_) {
@@ -262,6 +270,46 @@ function renderPicFrameBBoxes(canvasList_: import('../api/project').CanvasDto[])
     ElMessage.info(`已在画布渲染 ${bboxCount} 个 picFrame 边界框`)
   }
   return bboxCount
+}
+
+/**
+ * 解析 anchorPoint：支持字符串 JSON 和对象两种格式
+ * 字符串格式: "{\"axis_key\": \"E-1\", \"x\": 172602.415, \"y\": 156157.830}"
+ * 对象格式:   { axis_key: "E-1", x: 172602.415, y: 156157.830 }
+ */
+function parseAnchorPoint(raw: CanvasDto['anchorPoint']):
+  { axis_key: string; x: number; y: number } | null {
+  if (!raw) return null
+  try {
+    const point = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (typeof point.x === 'number' && typeof point.y === 'number') {
+      return point as { axis_key: string; x: number; y: number }
+    }
+  }
+  catch { /* ignore parse error */ }
+  return null
+}
+
+function renderAnchorPoints(canvasList_: CanvasDto[]) {
+  clearLocationMarkers()
+  const markers: LocationMarker[] = []
+  for (const canvas of canvasList_) {
+    const point = parseAnchorPoint(canvas.anchorPoint)
+    if (!point) continue
+    const { axis_key, x, y } = point
+    markers.push({
+      x,
+      y,
+      label: axis_key || canvas.name,
+      color: '#FF0000',
+      lineWidth: 50,
+    })
+  }
+  if (markers.length > 0) {
+    addLocationMarkers(markers)
+    ElMessage.info(`已在画布标注 ${markers.length} 个定位点`)
+  }
+  return markers.length
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -481,6 +529,7 @@ async function handleCanvasReady() {
     canvasList.value = result.list
     dwg2dxfUrl.value = result.dwg2dxfUrl ?? ''
     renderPicFrameBBoxes(result.list)
+    renderAnchorPoints(result.list)
     ElMessage.success(`已加载 ${result.list.length} 张图纸`)
 
     // 算量流程完成后尝试加载工程量清单

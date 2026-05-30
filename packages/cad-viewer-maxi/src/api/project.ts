@@ -470,10 +470,14 @@ export async function qtoQuery(projectId: number): Promise<ProjectQtoDetail> {
 export type PicFrame = [number, number, number, number]
 
 /** 定位点 */
-export interface AnchorPoint {
+export interface AnchorPointObject {
+  axis_key: string
   x: number
   y: number
 }
+
+/** 支持字符串 JSON 或对象 */
+export type AnchorPoint = AnchorPointObject | string
 
 export interface CanvasDto {
   id: string
