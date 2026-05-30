@@ -276,17 +276,23 @@ export function useCalculationTask() {
         }
       }
       else if (step.status === 'completed' && prevStatus !== 'completed') {
-        // 将最后一个子步骤标记为 completed（其余已在之前完成）
+        // 主步骤提前完成时，所有子步骤立即全部标记为 completed
         const defs = SUB_STEP_DEFINITIONS[step.id]
         if (defs && defs.length > 0) {
-          const lastId = defs[defs.length - 1].id
           const current = subStepStatusMap.value[step.id] ?? {}
+          const updated: Record<string, SubStep> = {}
+          for (const def of defs) {
+            const existing = current[def.id]
+            if (existing?.status !== 'completed') {
+              updated[def.id] = { ...existing, status: 'completed' as const }
+            }
+            else {
+              updated[def.id] = existing
+            }
+          }
           subStepStatusMap.value = {
             ...subStepStatusMap.value,
-            [step.id]: {
-              ...current,
-              [lastId]: { ...current[lastId], status: 'completed' as const },
-            },
+            [step.id]: updated,
           }
         }
         stopSubStepTimer(step.id)
