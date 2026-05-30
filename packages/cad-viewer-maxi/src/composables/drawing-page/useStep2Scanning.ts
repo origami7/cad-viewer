@@ -13,6 +13,8 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import type { CanvasDto } from '@/api/project'
 
 export interface Step2ScanState {
+  /** 是否正在等待图纸加载 */
+  waiting: boolean
   /** 是否正在进行扫描 */
   active: boolean
   /** 当前扫描到的帧索引 (0-based) */
@@ -40,6 +42,7 @@ export function useStep2Scanning(
 ) {
   // ─── 状态 ───────────────────────────────────────────────────────────────
   const state = ref<Step2ScanState>({
+    waiting: false,
     active: false,
     currentIndex: -1,
     currentCanvas: null,
@@ -52,6 +55,14 @@ export function useStep2Scanning(
   let scanTimer: ReturnType<typeof setTimeout> | null = null
   let stopped = false
   let prevRunning = false
+  let startDelayTimer: ReturnType<typeof setTimeout> | null = null
+  // 标记是否正在等待图纸列表加载（15s 延迟到期但 canvasList 尚未就绪）
+  let waitingForCanvas = false
+
+  // Step2 开始 running 后延迟 15 秒再启动扫描（等待后端实际开始处理）
+  const SCAN_START_DELAY = 15000
+  // 如果图纸未加载，最多再等待 60 秒
+  const CANVAS_WAIT_TIMEOUT = 60000
 
   // ─── 筛选 category === 1 的平面图 ─────────────────────────────────────
   const category1Canvases = computed(() => {
@@ -101,16 +112,33 @@ export function useStep2Scanning(
 
   function startScanning() {
     const canvases = category1Canvases.value
-    if (canvases.length === 0) {
-      console.log('[useStep2Scanning] 无 category=1 的平面图，跳过扫描')
+
+    // 如果图纸列表为空，等待图纸加载（最多等待 CANVAS_WAIT_TIMEOUT）
+    if (canvases.length === 0 && canvasListRef.value.length === 0) {
+      console.log('[useStep2Scanning] 图纸列表为空，等待加载...')
+      waitingForCanvas = true
+      state.value = { ...state.value, waiting: true }
+      // 使用 setTimeout 轮询检查图纸列表，最多重试 CANVAS_WAIT_TIMEOUT
+      pollForCanvas()
       return
     }
 
+    // 有 category=1 图纸但为空，跳过扫描
+    if (canvases.length === 0) {
+      console.log('[useStep2Scanning] 无 category=1 的平面图，跳过扫描')
+      waitingForCanvas = false
+      state.value = { ...state.value, waiting: false }
+      return
+    }
+
+    waitingForCanvas = false
     stopped = false
     const firstCanvas = canvases[0]
     const bounds = firstCanvas.picFrame as [number, number, number, number]
 
     state.value = {
+      ...state.value,
+      waiting: false,
       active: true,
       currentIndex: 0,
       currentCanvas: firstCanvas,
@@ -127,14 +155,55 @@ export function useStep2Scanning(
     console.log(`[useStep2Scanning] 启动扫描，共 ${canvases.length} 个平面图，每帧约 ${Math.round(timePerFrame.value)}ms`)
   }
 
+  /**
+   * 轮询等待图纸列表加载
+   */
+  let canvasPollTimer: ReturnType<typeof setTimeout> | null = null
+  let canvasPollElapsed = 0
+
+  function pollForCanvas() {
+    if (stopped || !waitingForCanvas) return
+
+    const canvases = category1Canvases.value
+    if (canvases.length > 0) {
+      // 图纸已加载，启动扫描
+      waitingForCanvas = false
+      clearTimeout(canvasPollTimer!)
+      canvasPollTimer = null
+      startScanning()
+      return
+    }
+
+    canvasPollElapsed += 2000
+    if (canvasPollElapsed >= CANVAS_WAIT_TIMEOUT) {
+      console.warn('[useStep2Scanning] 等待图纸加载超时，跳过扫描')
+      waitingForCanvas = false
+      state.value = { ...state.value, waiting: false }
+      clearTimeout(canvasPollTimer!)
+      canvasPollTimer = null
+      return
+    }
+
+    canvasPollTimer = setTimeout(pollForCanvas, 2000)
+  }
+
   function stopScanning() {
     stopped = true
     if (scanTimer !== null) {
       clearTimeout(scanTimer)
       scanTimer = null
     }
+    if (startDelayTimer !== null) {
+      clearTimeout(startDelayTimer)
+      startDelayTimer = null
+    }
+    if (canvasPollTimer !== null) {
+      clearTimeout(canvasPollTimer)
+      canvasPollTimer = null
+    }
     const wasActive = state.value.active
     state.value = {
+      waiting: false,
       active: false,
       currentIndex: -1,
       currentCanvas: null,
@@ -152,12 +221,27 @@ export function useStep2Scanning(
   watch(
     () => step2Running(),
     (running) => {
-      // step2 从非 running → running：启动扫描
+      // step2 从非 running → running：延迟 15s 后启动扫描
       if (running && !prevRunning) {
-        startScanning()
+        console.log(`[useStep2Scanning] 检测到 Step2 开始，${SCAN_START_DELAY / 1000}s 后启动漫游扫描...`)
+        // 显示等待状态
+        state.value = {
+          ...state.value,
+          waiting: true,
+          active: false,
+        }
+        startDelayTimer = setTimeout(() => {
+          state.value = { ...state.value, waiting: false }
+          startScanning()
+        }, SCAN_START_DELAY)
       }
       // step2 从 running → 完成/失败：停止扫描
       else if (!running && prevRunning) {
+        // 清除延迟启动定时器
+        if (startDelayTimer !== null) {
+          clearTimeout(startDelayTimer)
+          startDelayTimer = null
+        }
         stopScanning()
       }
       prevRunning = running

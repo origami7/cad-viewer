@@ -59,26 +59,31 @@
       <!-- Step2 主体构件识别 - 图框漫游扫描进度指示器 -->
       <Transition name="highlight-fade">
         <div
-          v-if="step2ScanState.active"
+          v-if="step2ScanState.waiting || step2ScanState.active"
           class="step2-scan-indicator"
           aria-hidden="true"
         >
           <div class="scan-indicator-content">
             <div class="scan-indicator-title">
-              <span class="scan-dot" />
-              正在扫描平面图
-            </div>
+            <span class="scan-dot waiting" />
+            {{ step2ScanState.active ? '正在扫描平面图' : '等待中...' }}
+          </div>
             <div class="scan-indicator-progress">
               <div class="scan-indicator-bar">
                 <div
                   class="scan-indicator-fill"
-                  :style="{ width: step2ScanState.progress + '%' }"
+                  :style="{ width: (step2ScanState.active ? step2ScanState.progress : 0) + '%' }"
                 />
               </div>
               <div class="scan-indicator-text">
-                {{ step2ScanState.currentIndex + 1 }} / {{ step2ScanState.totalFrames }}
-                <template v-if="step2ScanState.currentCanvas">
-                  — {{ step2ScanState.currentCanvas.name }}
+                <template v-if="step2ScanState.active">
+                  {{ step2ScanState.currentIndex + 1 }} / {{ step2ScanState.totalFrames }}
+                  <template v-if="step2ScanState.currentCanvas">
+                    — {{ step2ScanState.currentCanvas.name }}
+                  </template>
+                </template>
+                <template v-else>
+                  等待图纸加载完成后开始扫描...
                 </template>
               </div>
             </div>
@@ -1047,6 +1052,16 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   border-radius: 50%;
   animation: scan-dot-pulse 1.2s ease-in-out infinite;
   flex-shrink: 0;
+}
+
+.scan-dot.waiting {
+  background: #faad14;
+  animation: scan-dot-blink 0.8s ease-in-out infinite;
+}
+
+@keyframes scan-dot-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 @keyframes scan-dot-pulse {
