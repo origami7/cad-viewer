@@ -1,8 +1,12 @@
 <template>
   <div class="welcome-section">
-    <img class="mascot-icon" src="/cow-icon.png" alt="吉祥物" />
-    <h2 v-if="isLoggedIn" class="welcome-subtitle">你好，{{ user.nickname }}</h2>
-    <h2 v-else class="welcome-subtitle">你好</h2>
+    <div class="welcome-header">
+      <img class="mascot-icon" src="/cow-icon.png" alt="吉祥物" />
+      <div class="welcome-greeting">
+        <h2 v-if="isLoggedIn" class="welcome-subtitle">你好，{{ user.nickname }}</h2>
+        <h2 v-else class="welcome-subtitle">你好</h2>
+      </div>
+    </div>
     <h1 class="welcome-title">{{ isLoggedIn ? title : guestTitle }}</h1>
   </div>
 </template>
@@ -27,18 +31,30 @@ withDefaults(defineProps<{
   text-align: center;
 }
 
+.welcome-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
 .mascot-icon {
-  width: 80px;
-  height: 80px;
-  margin-bottom: 16px;
+  width: 160px;
+  height: 160px;
   object-fit: contain;
 }
 
+.welcome-greeting {
+  display: flex;
+  align-items: center;
+}
+
 .welcome-subtitle {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 500;
   color: #666;
-  margin: 0 0 8px 0;
+  margin: 0;
 }
 
 .welcome-title {
