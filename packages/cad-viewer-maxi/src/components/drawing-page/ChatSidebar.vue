@@ -184,30 +184,30 @@ const { expandedSteps, toggleStep } = useExpandedSteps(() => resolvedRows.value)
 
 const messagesContainerRef = ref<HTMLElement | null>(null)
 
+/** 统一滚动到底部的函数 */
+async function scrollToBottom() {
+  await nextTick()
+  const el = messagesContainerRef.value
+  if (!el) return
+  el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+}
+
+// 监听 messages 长度变化（新消息插入时）
 watch(
   () => props.messages.length,
-  async () => {
-    await nextTick()
-    const el = messagesContainerRef.value
-    if (!el) return
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    if (distanceFromBottom < 50) {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-    }
-  },
+  () => { scrollToBottom() },
 )
 
+// 监听流式消息 text 变化（流式打字时也需要滚动）
+watch(
+  () => props.messages.map((m) => m.text).join('|'),
+  () => { scrollToBottom() },
+)
+
+// 监听 logs 变化
 watch(
   () => props.logs.length,
-  async () => {
-    await nextTick()
-    const el = messagesContainerRef.value
-    if (!el) return
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    if (distanceFromBottom < 50) {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-    }
-  },
+  () => { scrollToBottom() },
 )
 </script>
 
