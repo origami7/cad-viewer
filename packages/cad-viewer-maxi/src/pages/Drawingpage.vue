@@ -56,6 +56,36 @@
         </div>
       </Transition>
 
+      <!-- Step2 主体构件识别 - 图框漫游扫描进度指示器 -->
+      <Transition name="highlight-fade">
+        <div
+          v-if="step2ScanState.active"
+          class="step2-scan-indicator"
+          aria-hidden="true"
+        >
+          <div class="scan-indicator-content">
+            <div class="scan-indicator-title">
+              <span class="scan-dot" />
+              正在扫描平面图
+            </div>
+            <div class="scan-indicator-progress">
+              <div class="scan-indicator-bar">
+                <div
+                  class="scan-indicator-fill"
+                  :style="{ width: step2ScanState.progress + '%' }"
+                />
+              </div>
+              <div class="scan-indicator-text">
+                {{ step2ScanState.currentIndex + 1 }} / {{ step2ScanState.totalFrames }}
+                <template v-if="step2ScanState.currentCanvas">
+                  — {{ step2ScanState.currentCanvas.name }}
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+
       <!-- 三维模型查看胶囊按钮（悬浮在画布右上角） -->
       <button
         class="capsule-btn capsule-btn--ifc"
@@ -137,6 +167,7 @@ import {
   createLine,
   clearAllLines,
   createLocationMarker,
+  useStep2Scanning,
 } from '../composables/drawing-page'
 import {
   getCanvas,
@@ -183,6 +214,13 @@ const hasCompletedTask = ref(false)
 
 // CAD 画布扫描效果：仅步骤1（预处理）running 时显示
 const scanning = computed(() => steps.value.some((s) => s.id === 1 && s.status === 'running'))
+
+// Step2（主体构件识别）状态：用于驱动漫游扫描动画
+const step2Running = computed(() => steps.value.some((s) => s.id === 2 && s.status === 'running'))
+const step2EstimatedDuration = computed(() => {
+  const step2 = steps.value.find((s) => s.id === 2)
+  return step2?.estimatedDuration ?? 180
+})
 
 const { allStepsCompleted } = useCalculationSteps(
   () => steps.value,
@@ -627,6 +665,53 @@ async function handleCanvasReady() {
 // drawing-split 完成后加载图纸列表
 setOnCanvasReady(handleCanvasReady)
 
+// ─── Step2 主体构件识别 - 漫游式局部搜索扫描 ───────────────────────────
+const { scanState: step2ScanState } = useStep2Scanning(
+  canvasList,
+  () => step2Running.value,
+  step2EstimatedDuration.value,
+  {
+    /**
+     * 每次切换到新图框时，自动缩放 CAD 视口到该图框范围
+     */
+    onScanFrame: (canvas) => {
+      zoomToPicFrame(canvas)
+    },
+    /**
+     * 扫描完成时，恢复到整体视图（可选）
+     */
+    onScanComplete: () => {
+      console.log('[Step2Scan] 主体构件识别扫描已完成')
+    },
+  },
+)
+
+/**
+ * 将 CAD 视口缩放至指定图框的 picFrame 范围
+ */
+function zoomToPicFrame(canvas: CanvasDto) {
+  try {
+    const view = AcApDocManager.instance.curView
+    if (!view) return
+
+    const picFrame = canvas.picFrame
+    if (!picFrame || picFrame.length !== 4) return
+
+    const [x1, y1, x2, y2] = picFrame
+    const pad = Math.max((x2 - x1) * 0.05, 100) // 5% padding or min 100
+    const box = new AcGeBox2d()
+    box.set(
+      { x: x1 - pad, y: y1 - pad },
+      { x: x2 + pad, y: y2 + pad },
+    )
+    view.zoomTo(box, 1)
+    console.log(`[Step2Scan] 缩放至图框 "${canvas.name}":`, picFrame)
+  }
+  catch (e) {
+    console.warn('[Step2Scan] zoomToPicFrame 失败:', e)
+  }
+}
+
 /** 从后端获取工程量清单并构建树 */
 async function loadBillTree() {
   if (store.projectId === null) return
@@ -923,5 +1008,93 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 .scan-fade-enter-from,
 .scan-fade-leave-to {
   opacity: 0;
+}
+
+/* ── Step2 图框漫游扫描进度指示器 ───────────────────────────────────── */
+.step2-scan-indicator {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.scan-indicator-content {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(64, 224, 208, 0.4);
+  border-radius: 8px;
+  padding: 10px 20px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1), 0 0 12px rgba(64, 224, 208, 0.15);
+  min-width: 280px;
+  max-width: 480px;
+}
+
+.scan-indicator-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.scan-dot {
+  width: 8px;
+  height: 8px;
+  background: #40e0d0;
+  border-radius: 50%;
+  animation: scan-dot-pulse 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes scan-dot-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(64, 224, 208, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(64, 224, 208, 0);
+  }
+}
+
+.scan-indicator-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scan-indicator-bar {
+  height: 4px;
+  background: #f0f0f0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.scan-indicator-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #40e0d0, #20b2aa);
+  border-radius: 2px;
+  transition: width 0.5s ease-out;
+}
+
+.scan-indicator-text {
+  font-size: 12px;
+  color: #666;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 高亮遮罩淡入淡出 */
+.highlight-fade-enter-active,
+.highlight-fade-leave-active {
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.highlight-fade-enter-from,
+.highlight-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-10px);
 }
 </style>

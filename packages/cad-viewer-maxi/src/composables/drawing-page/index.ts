@@ -36,3 +36,6 @@ export * from './useQtoExport'
 
 // BIM模型生成轮询
 export * from './useBimExport'
+
+// Step2 主体构件识别阶段漫游扫描效果
+export * from './useStep2Scanning'
