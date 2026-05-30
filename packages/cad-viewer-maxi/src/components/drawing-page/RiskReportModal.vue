@@ -46,14 +46,27 @@
               <el-table
                 :data="listData!.records"
                 border
-                stripe
-                :header-cell-style="{ background: '#d9e2ff', color: '#333', fontWeight: '700' }"
+                :header-cell-style="{
+                  background: '#d9e2ff',
+                  color: '#333',
+                  fontWeight: '600',
+                  borderColor: '#c8d0e7',
+                }"
+                :cell-style="{ background: '#fff', color: '#333', borderColor: '#e8e8e8' }"
                 style="width: 100%"
               >
-                <el-table-column type="index" label="序号" width="80" align="center" />
-                <el-table-column prop="system" label="专业" align="center" min-width="100" />
-                <el-table-column prop="componentName" label="构件名称" align="center" min-width="160" />
-                <el-table-column prop="problem" label="疑似问题" align="left" min-width="240" show-overflow-tooltip />
+                <el-table-column type="index" label="序号" width="60" align="center" />
+                <el-table-column prop="system" label="专业" align="center" width="100" />
+                <el-table-column prop="componentName" label="构件名称" align="center" min-width="140" />
+                <el-table-column prop="problem" label="疑似问题" align="left" min-width="280" show-overflow-tooltip />
+                <el-table-column label="应用" width="140" align="center">
+                  <template #default="{ row }">
+                    <div class="action-cell">
+                      <button class="action-text-btn" @click="onModify(row)">修改</button>
+                      <button class="action-text-btn" @click="onIgnore(row)">忽略</button>
+                    </div>
+                  </template>
+                </el-table-column>
               </el-table>
             </div>
 
@@ -165,6 +178,16 @@ function handlePageClick(p: number | string) {
   if (p === '...' || p === currentPage.value) return
   currentPage.value = p as number
   fetchList()
+}
+
+function onModify(row: ProjectRiskReport) {
+  // TODO: 调用修改接口
+  console.log('[RiskReportModal] modify:', row)
+}
+
+function onIgnore(row: ProjectRiskReport) {
+  // TODO: 调用忽略接口
+  console.log('[RiskReportModal] ignore:', row)
 }
 
 onMounted(() => {
@@ -282,6 +305,34 @@ onMounted(() => {
   min-height: 0;
 }
 
+/* ── Action Cell (应用列) ───────────────────────────────────────────────── */
+.action-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.action-text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #1677ff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: opacity 0.15s, text-decoration 0.15s;
+  line-height: 1;
+}
+
+.action-text-btn:hover {
+  opacity: 0.75;
+  text-decoration: underline;
+}
+
+.action-text-btn:active {
+  opacity: 0.5;
+}
+
 /* ── Pagination ─────────────────────────────────────────────────────────── */
 .modal-pagination {
   display: flex;
@@ -304,6 +355,25 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+}
+
+/* 重置分页按钮为浅色样式 */
+.pagination-controls :deep(.el-button) {
+  color: #333;
+  background: #fff;
+  border-color: #d9d9d9;
+}
+
+.pagination-controls :deep(.el-button:hover) {
+  color: #1677ff;
+  border-color: #1677ff;
+  background: #fff;
+}
+
+.pagination-controls :deep(.el-button.is-disabled) {
+  color: #bfbfbf;
+  background: #fafafa;
+  border-color: #d9d9d9;
 }
 
 /* ── Transitions ─────────────────────────────────────────────────────────── */

@@ -49,6 +49,13 @@
         base-url="https://cdn.jsdelivr.net/gh/mlightcad/cad-data@main/"
       />
 
+      <!-- 扫描效果遮罩层：任意步骤 running 时显示 -->
+      <Transition name="scan-fade">
+        <div v-if="scanning" class="scan-overlay" aria-hidden="true">
+          <div class="scan-beam" />
+        </div>
+      </Transition>
+
       <!-- 三维模型查看胶囊按钮（悬浮在画布右上角） -->
       <button
         class="capsule-btn capsule-btn--ifc"
@@ -102,7 +109,7 @@ import { AcGeBox2d } from '@mlightcad/data-model'
 import { MlCadViewer } from '@mlightcad/cad-viewer'
 import { ElMessage } from 'element-plus'
 import { ArrowRight } from '@element-plus/icons-vue'
-import { onUnmounted, ref } from 'vue'
+import { onUnmounted, ref, computed } from 'vue'
 import { AcApQuitCmd } from '../commands'
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
 import ChatSidebar from '../components/drawing-page/ChatSidebar.vue'
@@ -168,6 +175,9 @@ const {
 
 // ─── 计量任务完成标志 ─────────────────────────────────────────────────
 const hasCompletedTask = ref(false)
+
+// CAD 画布扫描效果：当任意步骤处于 running 状态时显示
+const scanning = computed(() => steps.value.some((s) => s.status === 'running'))
 
 const { allStepsCompleted } = useCalculationSteps(
   () => steps.value,
@@ -728,5 +738,57 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   color: #aaa;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* ── CAD 扫描效果遮罩层 ──────────────────────────────────────────── */
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 9;
+}
+
+.scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(64, 224, 208, 0.15) 20%,
+    rgba(64, 224, 208, 0.7) 45%,
+    rgba(64, 224, 208, 1) 50%,
+    rgba(64, 224, 208, 0.7) 55%,
+    rgba(64, 224, 208, 0.15) 80%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 6px 1px rgba(64, 224, 208, 0.9),
+    0 0 18px 4px rgba(64, 224, 208, 0.5),
+    0 0 40px 8px rgba(64, 224, 208, 0.2);
+  transform: translateY(-3px);
+  animation: scan-beam-travel 2.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes scan-beam-travel {
+  0% {
+    transform: translateY(-3px);
+  }
+  100% {
+    transform: translateY(calc(100vh + 3px));
+  }
+}
+
+/* 扫描层淡入淡出过渡 */
+.scan-fade-enter-active,
+.scan-fade-leave-active {
+  transition: opacity 0.4s ease;
+}
+.scan-fade-enter-from,
+.scan-fade-leave-to {
+  opacity: 0;
 }
 </style>
