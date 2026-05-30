@@ -134,6 +134,9 @@ import {
   useQtoExport,
   useBimExport,
   useLocationMarkers,
+  createLine,
+  clearAllLines,
+  createLocationMarker,
 } from '../composables/drawing-page'
 import {
   getCanvas,
@@ -362,7 +365,8 @@ const handleBack = () => {
 }
 
 /**
- * text2sql 对话发送流程：调用 getResultApi，追加 tableCard 消息。
+ * text2sql 对话发送流程：调用 getResultApi，追加 tableCard 消息，
+ * 若返回行中包含 center 字段则自动在 CAD 画布上标注并跳转。
  */
 async function handleChatSend(query: string) {
   if (store.projectId === null) {
@@ -370,17 +374,27 @@ async function handleChatSend(query: string) {
     return
   }
 
+  const placeholderIdx = messages.value.length
+  messages.value.push({
+    role: 'ai',
+    text: '正在查询数据，请稍候...',
+    isStreaming: true,
+  })
+
   try {
     const result = await getResultApi({ projectId: store.projectId, query })
     const record = result.data?.records?.[0]
     const tableType = result.data?.type
 
     if (!record) {
-      messages.value.push({ role: 'ai', text: '未查询到相关数据，请尝试其他表述。' })
+      messages.value[placeholderIdx] = {
+        role: 'ai',
+        text: '未查询到相关数据，请尝试其他表述。',
+      }
       return
     }
 
-    messages.value.push({
+    messages.value[placeholderIdx] = {
       role: 'ai',
       text: '',
       tableCard: {
@@ -390,13 +404,82 @@ async function handleChatSend(query: string) {
         rows: record.rows,
         type: tableType === 1 || tableType === 2 ? tableType : 1,
       },
-    })
+    }
+
+    // 若返回数据中包含 center 字段，自动标注并跳转
+    markRowsOnCanvas(record.rows)
   }
   catch (err) {
-    messages.value.push({
+    messages.value[placeholderIdx] = {
       role: 'ai',
       text: `查询失败：${(err as Error).message}`,
-    })
+    }
+  }
+}
+
+/**
+ * 遍历 rows，若单元格 key 为 'center' 且值非空，
+ * 则在 CAD 画布上绘制标注（单点 → 定位标记，双点 → 线段），
+ * 完成后自动框选所有坐标。
+ */
+function markRowsOnCanvas(rows: Record<string, unknown>[]) {
+  clearLocationMarkers()
+  clearAllLines()
+
+  const allPoints: { x: number; y: number }[] = []
+  const LAYER_NAME = '$sql_result_center'
+  const COLOR = '#52c41a'
+
+  for (const row of rows) {
+    const centerVal = row['center']
+    if (!centerVal || typeof centerVal !== 'string') continue
+
+    const dual = parseDualCenter(centerVal)
+    if (dual) {
+      createLine({
+        points: [dual[0], dual[1]],
+        color: COLOR,
+        layerName: LAYER_NAME,
+      })
+      allPoints.push(dual[0], dual[1])
+    }
+    else {
+      const single = parseSingleCenter(centerVal)
+      if (!single) continue
+      const [x, y] = single
+      createLocationMarker({
+        x,
+        y,
+        color: COLOR,
+        layerName: LAYER_NAME,
+      })
+      allPoints.push({ x, y })
+    }
+  }
+
+  if (allPoints.length > 0) {
+    zoomToAllPoints(allPoints)
+  }
+}
+
+/** 框选所有坐标点 */
+function zoomToAllPoints(points: { x: number; y: number }[]) {
+  try {
+    const view = AcApDocManager.instance.curView
+    if (!view) return
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    const pad = 300
+    const box = new AcGeBox2d()
+    box.set(
+      { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad },
+      { x: Math.max(...xs) + pad, y: Math.max(...ys) + pad },
+    )
+    view.zoomTo(box, 1)
+    console.log(`[handleChatSend] 标注完成，共 ${points.length} 个坐标`)
+  }
+  catch (e) {
+    console.warn('[handleChatSend] zoomToAllPoints 失败:', e)
   }
 }
 

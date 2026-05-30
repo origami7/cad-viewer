@@ -31,6 +31,11 @@
     <!-- ── AI text2sql 表格结果卡片 ──────────────────────────────────── -->
     <template v-else-if="msg.role === 'ai' && msg.tableCard">
       <slot name="table-card" />
+      <div v-if="msg.isStreaming" class="streaming-indicator">
+        <span class="dot" />
+        <span class="dot" />
+        <span class="dot" />
+      </div>
     </template>
 
     <!-- ── AI 普通文字消息 / 流式消息 ──────────────────────────────── -->
