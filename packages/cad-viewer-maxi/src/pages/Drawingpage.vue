@@ -297,6 +297,7 @@ function renderAnchorPoints(canvasList_: CanvasDto[]) {
     const point = parseAnchorPoint(canvas.anchorPoint)
     if (!point) continue
     const { axis_key, x, y } = point
+    console.log(`[DEBUG] AnchorPoint for "${canvas.name}":`, { axis_key, x, y })
     markers.push({
       x,
       y,
