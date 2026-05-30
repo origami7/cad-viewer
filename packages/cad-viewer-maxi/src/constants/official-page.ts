@@ -24,8 +24,8 @@ export const notices = [
   '如遇问题，请通过"用户反馈"功能联系我们',
 ]
 
-/** Hero 区域标题字符数组（由 '斗极大模型' 拆分而来） */
-export const titleChars = '斗极大模型'.split('')
+/** Hero 区域标题字符数组（由 'MAXI大模型' 拆分而来） */
+export const titleChars = 'MAXI大模型'.split('')
 
 /** 特性标签列表 */
 export const featureTags = ['矢量图形解析', '工程图纸识别', '构件自动切分', '工程量智能计算', '算量清单输出', 'BIM自动建模']
@@ -136,7 +136,7 @@ client = OpenAI(
 
 # 上传 CAD 图纸并进行工程量计算
 response = client.chat.completions.create(
-    model="斗极-32B",
+    model="MAXI-32B",
     messages=[
         {"role": "system", "content": "你是一位专业建设工程算量工程师。"},
         {"role": "user", "content": "请分析上传的建筑平面图，计算墙体工程量和砌体用量。"},

@@ -21,7 +21,7 @@
             </span>
           </h1>
           <div class="hero-subtitle">
-            Dogex Multimodal Large Language Model
+            MAXI Multimodal Large Language Model
           </div>
           <p class="hero-desc" ref="heroDescRef">
             融合多模态理解、推理与生成能力，实现工程造价智能计算与 BIM "一键"建模
@@ -55,14 +55,14 @@
         <div class="overview-content">
           <div class="overview-grid">
             <div class="overview-left">
-              <span class="section-label">关于斗极大模型</span>
+              <span class="section-label">关于MAXI大模型</span>
               <h2 class="overview-title">
                 多模态大模型<br />工程智能算量
               </h2>
             </div>
             <div class="overview-right">
               <p class="overview-text">
-                斗极大模型是由苏州明新智算科技有限公司自主研发的面向建设工程造价与 BIM 建模的专用大模型，其创新性地融合三种模态输入，实现建设工程构件与管线的自动识别、智能切分与算量精准计算。
+                MAXI大模型是由苏州明新智算科技有限公司自主研发的面向建设工程造价与 BIM 建模的专用大模型，其创新性地融合三种模态输入，实现建设工程构件与管线的自动识别、智能切分与算量精准计算。
               </p>
               <p class="overview-text">
                 基于海量建设工程数据与造价规范语料训练，模型深度理解 CAD 图纸、BIM 模型及工程量清单，可自动输出符合国家标准的造价数据，大幅提升造价工程师的工作效率与计算精度。
@@ -119,7 +119,7 @@
           <div class="section-header">
             <span class="section-badge">产品演示</span>
             <h2 class="section-title">从图纸到 BIM，全流程 AI 驱动</h2>
-            <p class="section-desc">斗极大模型深度集成算量工作流，实现全流程智能化</p>
+            <p class="section-desc">MAXI大模型深度集成算量工作流，实现全流程智能化</p>
           </div>
           <div class="product-layout">
             <div class="product-steps">
@@ -203,7 +203,7 @@
               <span class="section-label-light">API 集成</span>
               <h2 class="api-title">轻松集成与调用</h2>
               <p class="api-desc">
-                通过标准的 API 兼容接口，开发者可以将斗极大模型的能力快速集成到工程管理系统或 BIM 平台中。支持上传 CAD 图纸、BIM 模型文件，自动返回工程量与造价数据与 BIM 模型。
+                通过标准的 API 兼容接口，开发者可以将MAXI大模型的能力快速集成到工程管理系统或 BIM 平台中。支持上传 CAD 图纸、BIM 模型文件，自动返回工程量与造价数据与 BIM 模型。
               </p>
               <div class="api-languages">
                 <span v-for="lang in languages" :key="lang" class="lang-tag">{{ lang }}</span>
@@ -447,7 +447,7 @@ onUnmounted(() => {
 }
 
 .hero-title {
-  font-size: clamp(3.5rem, 8vw, 7.5rem);
+  font-size: clamp(3.5rem, 6vw, 7.5rem);
   font-weight: 500;
   line-height: 1.05;
   letter-spacing: 0.08em;
