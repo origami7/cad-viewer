@@ -82,7 +82,8 @@ export function useCalculationTask() {
   // 独立 getComponent 轮询
   let componentPollTimer: ReturnType<typeof setTimeout> | null = null
   let componentPollStarted = false
-  let componentPollDone = false
+  /** 已完成加载的最高计量模式：1=indoor, 2=indoor-detect-url, 3=url计算 */
+  let loadedMaxStatus = 0
 
   // ─── 子步骤模拟 ───────────────────────────────────────────────────────────
 
@@ -185,18 +186,27 @@ export function useCalculationTask() {
   }
 
   async function pollComponentUntilDone(projectId: number) {
-    if (componentPollDone || aborted) return
+    if (aborted) return
 
     try {
       const raw = await getComponent(projectId)
       componentData.value = raw
       billTree.value = buildBillTreeFromComponent(raw)
 
-      if (raw.status === 1) {
-        componentPollDone = true
+      const curStatus = raw.status
+
+      // 第一次到达某个计量模式时，加载一次
+      if (curStatus > loadedMaxStatus) {
+        loadedMaxStatus = curStatus
+        console.log(`[useCalculationTask] getComponent 加载 status=${curStatus}`)
+      }
+
+      // status=3 时停止轮询
+      if (curStatus >= 3) {
+        componentPollStarted = false
         billLoading.value = false
         abortComponentPoll()
-        console.log('[useCalculationTask] getComponent 完成（status=1）')
+        console.log('[useCalculationTask] getComponent 完成（status=3）')
         return
       }
 
@@ -319,15 +329,10 @@ export function useCalculationTask() {
 
       // circuit_detection_node 进入 completed 时启动 getComponent 独立轮询
       const circuitCompleted = (nodeMap['circuit_detection_node'] ?? '0') === '1'
-      if (circuitCompleted && !componentPollStarted && !componentPollDone) {
+      if (circuitCompleted && !componentPollStarted) {
         componentPollStarted = true
         billLoading.value = true
         pollComponentUntilDone(projectId)
-      }
-
-      if (allMainDone && !componentPollDone) {
-        componentPollDone = true
-        abortComponentPoll()
       }
 
       if (allMainDone) {
@@ -368,7 +373,7 @@ export function useCalculationTask() {
     aborted = false
     retryCount = 0
     componentPollStarted = false
-    componentPollDone = false
+    loadedMaxStatus = 0
     canvasReadyCalled = false
     _poll(projectId)
   }
@@ -380,7 +385,6 @@ export function useCalculationTask() {
       pollTimer = null
     }
     abortComponentPoll()
-    componentPollDone = true
   }
 
   /** 初始化 steps / logs（首次发送时调用） */
