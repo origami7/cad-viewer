@@ -123,6 +123,16 @@
             <!-- Form Body -->
             <div class="modify-form-body">
               <div class="form-row">
+                <label class="form-label">
+                  <span class="required-mark">*</span>构件名称
+                </label>
+                <el-input
+                  v-model="modifyForm.componentName"
+                  placeholder="请输入构件名称"
+                  class="form-input"
+                />
+              </div>
+              <div class="form-row">
                 <label class="form-label">规格</label>
                 <el-input
                   v-model="modifyForm.specification"
@@ -135,6 +145,14 @@
                 <el-input
                   v-model="modifyForm.modelType"
                   placeholder="请输入型号"
+                  class="form-input"
+                />
+              </div>
+              <div class="form-row">
+                <label class="form-label">材质</label>
+                <el-input
+                  v-model="modifyForm.material"
+                  placeholder="请输入材质"
                   class="form-input"
                 />
               </div>
@@ -158,9 +176,7 @@
                 </el-select>
               </div>
               <div class="form-row">
-                <label class="form-label">
-                  <span class="required-mark">*</span>系统类型
-                </label>
+                <label class="form-label">系统类型</label>
                 <el-select
                   v-model="modifyForm.systemType"
                   placeholder="请选择系统类型"
@@ -171,6 +187,35 @@
                   <el-option label="消防系统" value="消防系统" />
                   <el-option label="喷淋系统" value="喷淋系统" />
                   <el-option label="中水系统" value="中水系统" />
+                </el-select>
+              </div>
+              <div class="form-row">
+                <label class="form-label">连接方式</label>
+                <el-select
+                  v-model="modifyForm.connectionType"
+                  placeholder="请选择连接方式"
+                  class="form-input"
+                >
+                  <el-option label="法兰连接" value="法兰连接" />
+                  <el-option label="焊接" value="焊接" />
+                  <el-option label="螺纹连接" value="螺纹连接" />
+                  <el-option label="卡箍连接" value="卡箍连接" />
+                  <el-option label="热熔连接" value="热熔连接" />
+                  <el-option label="粘接" value="粘接" />
+                </el-select>
+              </div>
+              <div class="form-row">
+                <label class="form-label">安装方式</label>
+                <el-select
+                  v-model="modifyForm.installMethod"
+                  placeholder="请选择安装方式"
+                  class="form-input"
+                >
+                  <el-option label="明装" value="明装" />
+                  <el-option label="暗装" value="暗装" />
+                  <el-option label="吊顶内安装" value="吊顶内安装" />
+                  <el-option label="埋地安装" value="埋地安装" />
+                  <el-option label="架空安装" value="架空安装" />
                 </el-select>
               </div>
             </div>
@@ -213,10 +258,14 @@ const modifyModalVisible = ref(false)
 const modifyLoading = ref(false)
 const currentModifyRow = ref<ProjectRiskReport | null>(null)
 const modifyForm = ref({
+  componentName: '',
   specification: '',
   modelType: '',
+  material: '',
   installHeight: '',
   systemType: '',
+  connectionType: '',
+  installMethod: '',
 })
 
 interface ListData {
@@ -281,21 +330,25 @@ function handlePageClick(p: number | string) {
 function onModify(row: ProjectRiskReport) {
   currentModifyRow.value = row
   modifyForm.value = {
+    componentName: row.componentName,
     specification: '',
     modelType: '',
+    material: '',
     installHeight: '',
     systemType: '',
+    connectionType: '',
+    installMethod: '',
   }
   modifyModalVisible.value = true
 }
 
 async function handleModifySubmit() {
-  if (!modifyForm.value.installHeight) {
-    ElMessage.warning('请选择安装高度')
+  if (!modifyForm.value.componentName.trim()) {
+    ElMessage.warning('请输入构件名称')
     return
   }
-  if (!modifyForm.value.systemType) {
-    ElMessage.warning('请选择系统类型')
+  if (!modifyForm.value.installHeight) {
+    ElMessage.warning('请选择安装高度')
     return
   }
   if (!currentModifyRow.value) return
@@ -304,10 +357,14 @@ async function handleModifySubmit() {
   try {
     await updateRiskReport({
       id: currentModifyRow.value.id,
+      componentName: modifyForm.value.componentName,
       specification: modifyForm.value.specification || undefined,
       modelType: modifyForm.value.modelType || undefined,
+      material: modifyForm.value.material || undefined,
       installHeight: modifyForm.value.installHeight,
-      systemType: modifyForm.value.systemType,
+      systemType: modifyForm.value.systemType || undefined,
+      connectionType: modifyForm.value.connectionType || undefined,
+      installMethod: modifyForm.value.installMethod || undefined,
     })
     ElMessage.success('修改成功')
     modifyModalVisible.value = false
@@ -571,6 +628,47 @@ onMounted(() => {
 
 .form-input {
   flex: 1;
+}
+
+.form-input:deep(.el-input__wrapper),
+.form-input:deep(.el-select__wrapper) {
+  background-color: #fff !important;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.07) inset !important;
+  border-radius: 6px;
+  color: #333;
+}
+
+.form-input:deep(.el-input__inner),
+.form-input:deep(.el-select__placeholder) {
+  color: #333 !important;
+}
+
+.form-input:deep(.el-select__caret) {
+  color: #666 !important;
+}
+
+.form-input:deep(.el-input__wrapper:hover),
+.form-input:deep(.el-select__wrapper:hover) {
+  box-shadow: 0 0 0 1px rgba(64, 158, 255, 0.4) inset !important;
+}
+
+.form-input:deep(.el-input__wrapper.is-focus),
+.form-input:deep(.el-select__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #409eff inset !important;
+}
+
+.form-input:deep(.el-select-dropdown__item) {
+  color: #333;
+}
+
+.form-input:deep(.el-select-dropdown__item.hover),
+.form-input:deep(.el-select-dropdown__item:hover) {
+  background-color: #f5f7fa;
+}
+
+.form-input:deep(.el-select-dropdown__item.is-selected) {
+  color: #409eff;
+  font-weight: 600;
 }
 
 .required-mark {

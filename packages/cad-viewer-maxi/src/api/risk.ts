@@ -110,10 +110,14 @@ export async function getRiskReportDetail(id: number): Promise<ProjectRiskReport
 
 export interface ProjectRiskReportUpdateParams {
   id: number
+  componentName?: string
   specification?: string
   modelType?: string
+  material?: string
   installHeight?: string
   systemType?: string
+  connectionType?: string
+  installMethod?: string
 }
 
 export interface ProjectRiskReportUpdateResponse {
