@@ -219,7 +219,7 @@ import {
 import { getComponentDetail } from '../../api/project'
 import type { ComponentDetailGroupResponse } from '../../api/project'
 import type { BillNode, PropertyItem } from '@/types/chat-sidebar'
-import { createLocationMarker, clearAllLocationMarkers, createLine, clearAllLines } from '../../composables/drawing-page'
+import { createLocationMarker, createLine, clearAllLines, getLocationMarkerLayerNames, removeLocationMarker } from '../../composables/drawing-page'
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
 import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
 import { AcGeBox2d } from '@mlightcad/data-model'
@@ -453,7 +453,11 @@ function selectNode(node: BillNode) {
   console.log('2. 是否是叶子节点 (isLeaf):', node.isLeaf)
 
   if (!node.isLeaf) {
-    clearAllLocationMarkers()
+    for (const layerName of getLocationMarkerLayerNames()) {
+      if (!layerName.startsWith('$anchor_point_')) {
+        removeLocationMarker(layerName)
+      }
+    }
     clearAllLines()
     activeId.value = null
     activeNode.value = null
@@ -564,7 +568,12 @@ function getGroupLayerName(group: ComponentDetailGroupResponse): string {
 }
 
 function markAllDetailsOnCanvas(groups: ComponentDetailGroupResponse[]) {
-  clearAllLocationMarkers()
+  // 仅清除 detail 相关层，保留 $anchor_point_* 等常驻标注
+  for (const layerName of getLocationMarkerLayerNames()) {
+    if (!layerName.startsWith('$anchor_point_')) {
+      removeLocationMarker(layerName)
+    }
+  }
   clearAllLines()
 
   const allPoints: { x: number; y: number }[] = []

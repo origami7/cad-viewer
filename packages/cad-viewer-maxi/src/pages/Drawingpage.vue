@@ -998,6 +998,64 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   pointer-events: none;
   overflow: hidden;
   z-index: 9;
+  /* 雷达网格背景 */
+  background:
+    /* 水平网格线 */
+    repeating-linear-gradient(
+      0deg,
+      transparent 0px,
+      transparent 39px,
+      rgba(43, 77, 255, 0.03) 39px,
+      rgba(43, 77, 255, 0.03) 40px
+    ),
+    /* 垂直网格线 */
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 39px,
+      rgba(43, 77, 255, 0.03) 39px,
+      rgba(43, 77, 255, 0.03) 40px
+    );
+}
+
+/* 雷达余晖层：扫描后残留的数据场 */
+.scan-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 100% 2px at 50% 0%,
+    rgba(43, 77, 255, 0.15) 0%,
+    transparent 100%
+  );
+  animation: radar-afterglow 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* 扫描余晖动画：跟随主光束 */
+@keyframes radar-afterglow {
+  0% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  5% {
+    opacity: 0.8;
+  }
+  45% {
+    transform: translateY(100vh);
+    opacity: 0.8;
+  }
+  55% {
+    transform: translateY(100vh);
+    opacity: 0.8;
+  }
+  95% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(calc(100vh + 20px));
+    opacity: 0;
+  }
 }
 
 /* ── 科幻激光扫描光束 ───────────────────────────────────────────── */

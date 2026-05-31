@@ -298,3 +298,11 @@ export function clearAllLocationMarkers(): void {
 export function setLocationMarkersLayerVisible(layerName: string, visible: boolean): boolean {
   return LocationMarkerManager.getInstance().setVisible(layerName, visible)
 }
+
+export function removeLocationMarker(layerName: string): boolean {
+  return LocationMarkerManager.getInstance().removeMarker(layerName)
+}
+
+export function getLocationMarkerLayerNames(): string[] {
+  return LocationMarkerManager.getInstance().getLayerNames()
+}
