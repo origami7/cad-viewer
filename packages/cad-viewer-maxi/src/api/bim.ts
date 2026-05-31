@@ -10,10 +10,22 @@ function authHeaders(): Record<string, string> {
 export interface BimProjectInfo {
   id: number
   projectName: string
-  bimStatus: number // 0=未生成, 1=成功, 2=生成中
+  bimStatus: number // 0=未开始, 1=成功, 2=生成中
   bimJobId: string | null
   bimUrl: string | null
   bimReportUrl: string | null
+  buzTaskId?: string | null
+  agentTaskId?: number | null
+  userId?: number | null
+  originPicIds?: string | null
+  floorAboveNum?: string | null
+  mainBill?: string | null
+  otherBill?: string | null
+  dwg2dxfUrl?: string | null
+  ifcUrl?: string | null
+  qtoStatus?: number
+  mainBillExcelUrl?: string | null
+  componentUrl?: string | null
 }
 
 export interface BimCreateResponse {
@@ -53,13 +65,13 @@ export async function bimCreate(projectId: number): Promise<BimCreateResponse> {
 
 /**
  * 查询 BIM 生成状态
- * GET /bim/xxx?projectId=xxx   (复用同一端点，仅 GET 查询)
+ * POST /bim/status?projectId=xxx
  */
 export async function bimQuery(projectId: number): Promise<BimQueryResponse> {
   const response = await fetch(
-    `${BASE_URL}/bim/create?projectId=${projectId}`,
+    `${BASE_URL}/bim/status?projectId=${projectId}`,
     {
-      method: 'GET',
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...authHeaders(),

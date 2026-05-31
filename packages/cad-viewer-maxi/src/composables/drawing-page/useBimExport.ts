@@ -68,7 +68,7 @@ export function useBimExport() {
 
       const detail = await bimQuery(projectId)
 
-      // bimStatus: 0=未生成, 1=成功, 2=生成中
+      // bimStatus: 0=未开始, 1=成功, 2=生成中
       if (detail.data?.bimStatus === 1) {
         const info: BimProjectInfo = detail.data
         onSuccess({
