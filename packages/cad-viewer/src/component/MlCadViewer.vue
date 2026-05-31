@@ -568,7 +568,7 @@ const closeNotificationCenter = () => {
     <el-config-provider :locale="elementPlusLocale">
       <div class="ml-cad-layout">
         <!-- Header section with main menu and language selector -->
-        <header v-if="editorRef" ref="headerRef" class="ml-cad-header">
+        <header v-if="false" ref="headerRef" class="ml-cad-header">
           <ml-ribbon-commands
             v-if="isWriteMode"
             :current-locale="effectiveLocale"
@@ -688,7 +688,7 @@ const closeNotificationCenter = () => {
 
 .ml-cad-main {
   position: absolute;
-  top: var(--ml-header-height);
+  top: 0;
   left: 0;
   right: 0;
   bottom: var(--ml-status-bar-height);
