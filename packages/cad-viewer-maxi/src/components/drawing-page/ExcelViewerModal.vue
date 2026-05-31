@@ -60,7 +60,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Download, CircleClose } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import ExcelJS from 'exceljs'
-import type { Worksheet, Column } from 'exceljs'
 
 import '@univerjs/preset-sheets-core/lib/index.css'
 
@@ -69,39 +68,7 @@ import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core'
 import UniverPresetSheetsCoreZhCN from '@univerjs/preset-sheets-core/locales/zh-CN'
 import type { FUniver, Univer } from '@univerjs/presets'
 
-// ── Univer data model types ────────────────────────────────────────────────────
-
-interface IUniSheet {
-  id: string
-  name: string
-  cellData: Record<number, Record<number, IUniCellData>>
-  rowData?: Record<number, { h: number }>
-  columnData?: Record<number, { w: number }>
-  mergeData?: Array<{ startRow: number; endRow: number; startColumn: number; endColumn: number }>
-}
-
-interface IUniCellData {
-  v?: string | number | boolean | null
-  s?: IUniStyleData
-  f?: string
-  si?: string
-}
-
-interface IUniStyleData {
-  bl?: 1 | 0
-  it?: 1 | 0
-  ff?: string
-  fs?: number
-  fc?: IUniColor
-  bg?: IUniColor
-  ht?: 0 | 1 | 2
-  vt?: 0 | 1 | 2
-}
-
-interface IUniColor {
-  rgb?: string
-  th?: number
-}
+import { worksheetToUniSheet, type IUniSheet } from '../../utils/excelToUniver'
 
 const props = defineProps<{
   excelUrl: string
@@ -118,167 +85,6 @@ const loadError = ref<string | null>(null)
 
 let univerInstance: Univer | null = null
 let univerAPIInstance: FUniver | null = null
-
-// ── Excel → Univer converters ─────────────────────────────────────────────────
-
-function argbToRgb(argb: string): string {
-  if (!argb || argb.length < 8) return '#000000'
-  const hex = argb.slice(2)
-  return `#${hex}`
-}
-
-function parseColor(color: ExcelJS.Color | undefined): IUniColor | undefined {
-  if (!color) return undefined
-  const argb: string = (color as { argb?: string }).argb ?? ''
-  if (argb) return { rgb: argbToRgb(argb) }
-  return undefined
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function styleToUni(style: any): IUniStyleData | undefined {
-  const uni: IUniStyleData = {}
-
-  if (style.font) {
-    const f = style.font
-    if (f.bold) uni.bl = 1
-    if (f.italic) uni.it = 1
-    if (f.name) uni.ff = f.name
-    if (f.size) uni.fs = f.size
-    if (f.color) uni.fc = parseColor(f.color)
-  }
-
-  if (style.fill && style.fill.type !== 'none') {
-    const fill = style.fill as { type: string; fgColor?: ExcelJS.Color; patternType?: string }
-    if (fill.fgColor) {
-      uni.bg = parseColor(fill.fgColor)
-    }
-  }
-
-  if (style.alignment) {
-    const a = style.alignment as { horizontal?: string; vertical?: string }
-    if (a.horizontal) uni.ht = a.horizontal === 'left' ? 1 : a.horizontal === 'right' ? 2 : 0
-    if (a.vertical) uni.vt = a.vertical === 'top' ? 0 : a.vertical === 'bottom' ? 2 : 1
-  }
-
-  return Object.keys(uni).length > 0 ? uni : undefined
-}
-
-function formatDate(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-function richTextToDisplay(richText: unknown[]): string {
-  return richText.map((r) => (r as { text: string }).text).join('')
-}
-
-function formulaResultToDisplay(
-  formula: string,
-  result: unknown,
-): string | number | boolean | null {
-  if (result === null || result === undefined) return null
-  if (typeof result === 'string' || typeof result === 'number' || typeof result === 'boolean') {
-    return result
-  }
-  if (result instanceof Date) return formatDate(result)
-  return formula
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function excelValueToUni(val: any): { v: IUniCellData['v']; f?: string } | null {
-  if (val === null || val === undefined) return null
-
-  if (typeof val === 'string') return { v: val.trim() || '' }
-  if (typeof val === 'number') return { v: val }
-  if (typeof val === 'boolean') return { v: val }
-  if (val instanceof Date) return { v: formatDate(val) }
-
-  if (typeof val === 'object') {
-    if ('formula' in val && 'result' in val) {
-      return {
-        v: formulaResultToDisplay(String(val.formula), val.result),
-        f: String(val.formula),
-      }
-    }
-    if ('richText' in val) return { v: richTextToDisplay(val.richText as unknown[]) }
-    if ('text' in val) return { v: String(val.text) }
-    if ('error' in val) return { v: `#${val.error}` }
-  }
-
-  return { v: String(val) }
-}
-
-// Convert column letter(s) to 0-based index, e.g. "A"→0, "B"→1, "Z"→25, "AA"→26
-function colLetterToIndex(s: string): number {
-  let idx = 0
-  for (let i = 0; i < s.length; i++) {
-    idx = idx * 26 + (s.charCodeAt(i) - 64)
-  }
-  return idx - 1
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function worksheetToUniSheet(ws: Worksheet, sheetIndex: number): IUniSheet {
-  const cellData: IUniSheet['cellData'] = {}
-  const rowData: IUniSheet['rowData'] = {}
-  const columnData: IUniSheet['columnData'] = {}
-  const mergeData: IUniSheet['mergeData'] = []
-
-  // ExcelJS ws.model.merges is a string[] like ["A1:B2", "C3:D5"]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const merges = (ws.model as any)?.merges as string[] | undefined
-  if (merges) {
-    for (const ref of merges) {
-      const [start, end] = ref.split(':')
-      if (!start || !end) continue
-      const startColLetter = start.match(/[A-Za-z]+/)?.[0] ?? ''
-      const startRowNum = parseInt(start.match(/\d+/)?.[0] ?? '0', 10)
-      const endColLetter = end.match(/[A-Za-z]+/)?.[0] ?? ''
-      const endRowNum = parseInt(end.match(/\d+/)?.[0] ?? '0', 10)
-
-      mergeData.push({
-        startRow: startRowNum - 1,
-        endRow: endRowNum - 1,
-        startColumn: colLetterToIndex(startColLetter),
-        endColumn: colLetterToIndex(endColLetter),
-      })
-    }
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ws.eachRow((row: any, rowNumber: number) => {
-    const r = rowNumber - 1
-    if (row.height) rowData[r] = { h: Math.round(row.height * 1.33) }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    row.eachCell((cell: any, colNumber: number) => {
-      const c = colNumber - 1
-      const raw = excelValueToUni(cell.value)
-      if (!raw) return
-
-      const uniCell: IUniCellData = { v: raw.v }
-      if (raw.f) uniCell.f = raw.f
-
-      const s = styleToUni(cell.style)
-      if (s) uniCell.s = s
-
-      if (!cellData[r]) cellData[r] = {}
-      cellData[r][c] = uniCell
-    })
-  })
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ws.eachColumnKey((col: Column, colNumber: number) => {
-    if (col.width) columnData[colNumber - 1] = { w: Math.round(col.width * 8.5) }
-  })
-
-  const sheetId = `sheet-${sheetIndex}`
-  const sheetName = ws.name ?? `Sheet ${sheetIndex + 1}`
-
-  return { id: sheetId, name: sheetName, cellData, rowData, columnData, mergeData }
-}
 
 async function loadExcel() {
   if (!containerRef.value) return
@@ -313,24 +119,8 @@ async function loadExcel() {
       sheets[sheet.id] = sheet
       sheetOrder.push(sheet.id)
 
-      const cellCount = Object.keys(sheet.cellData).reduce(
-        (acc, r) => acc + Object.keys(sheet.cellData[Number(r)]).length,
-        0,
-      )
-      console.log(`[ExcelViewerModal] Sheet "${sheet.name}":`, {
-        id: sheet.id,
-        cellCount,
-        mergeCount: sheet.mergeData?.length ?? 0,
-      })
-
       sheetIndex++
     }
-
-    console.log('[ExcelViewerModal] Excel parsed:', {
-      size: blob.size,
-      type: blob.type,
-      sheetCount: sheetOrder.length,
-    })
 
     // Initialize Univer (once per mount); on reload, dispose the existing workbook first
     if (!univerInstance && !univerAPIInstance) {
