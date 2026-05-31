@@ -992,67 +992,106 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   z-index: 9;
 }
 
-/* 拖尾扫描光束：主光束 + 渐变拖尾 */
+/* ── 科幻激光扫描光束 ───────────────────────────────────────────── */
 .scan-beam {
   position: absolute;
   left: 0;
   right: 0;
-  height: 3px;
-  /* 主光束：中心亮、边缘渐隐 */
+  height: 2px;
+  /* 纯白核心 + #2B4DFF 高斯发光边缘 */
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(64, 224, 208, 0.15) 20%,
-    rgba(64, 224, 208, 0.7) 45%,
-    rgba(64, 224, 208, 1) 50%,
-    rgba(64, 224, 208, 0.7) 55%,
-    rgba(64, 224, 208, 0.15) 80%,
+    rgba(43, 77, 255, 0.3) 35%,
+    rgba(43, 77, 255, 0.9) 45%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(43, 77, 255, 0.9) 55%,
+    rgba(43, 77, 255, 0.3) 65%,
     transparent 100%
   );
   box-shadow:
-    0 0 6px 1px rgba(64, 224, 208, 0.9),
-    0 0 18px 4px rgba(64, 224, 208, 0.5),
-    0 0 40px 8px rgba(64, 224, 208, 0.2);
-  will-change: transform;
+    0 0 4px 1px rgba(43, 77, 255, 1),
+    0 0 12px 3px rgba(43, 77, 255, 0.7),
+    0 0 30px 8px rgba(43, 77, 255, 0.4),
+    0 0 60px 16px rgba(43, 77, 255, 0.15);
+  will-change: transform, opacity;
   animation: scan-beam-sweep 3s ease-in-out infinite;
 }
 
-/* 拖尾叠加层：在主光束上方延伸渐变尾迹 */
+/* 多层拖尾：模拟数据场余晖 */
 .scan-beam::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: -60px;      /* 向上延伸 60px 形成拖尾 */
-  height: 66px;    /* 3px 主光束 + 63px 拖尾 */
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    transparent 10%,
-    rgba(64, 224, 208, 0.02) 30%,
-    rgba(64, 224, 208, 0.08) 50%,
-    rgba(64, 224, 208, 0.12) 70%,
-    rgba(64, 224, 208, 0.15) 85%,
-    rgba(64, 224, 208, 0.4) 95%,
-    rgba(64, 224, 208, 1) 100%
-  );
-  will-change: transform;
+  left: -20%;
+  right: -20%;
+  top: -100px;
+  height: 104px;
+  background:
+    /* 第1层：最远淡出 */
+    radial-gradient(
+      ellipse 80% 100% at 50% 0%,
+      rgba(43, 77, 255, 0.02) 0%,
+      transparent 100%
+    ),
+    /* 第2层：中距离渐变 */
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      transparent 15%,
+      rgba(43, 77, 255, 0.01) 30%,
+      rgba(43, 77, 255, 0.04) 50%,
+      rgba(43, 77, 255, 0.08) 70%,
+      rgba(43, 77, 255, 0.15) 85%,
+      rgba(43, 77, 255, 0.3) 95%,
+      rgba(255, 255, 255, 0.6) 100%
+    );
+  will-change: transform, opacity;
   pointer-events: none;
 }
 
-/* 来回扫描动画：从顶部→底部→顶部 */
+/* 第3层：近场辉光 */
+.scan-beam::after {
+  content: '';
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: -30px;
+  height: 34px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(43, 77, 255, 0.05) 30%,
+    rgba(43, 77, 255, 0.2) 60%,
+    rgba(255, 255, 255, 0.5) 100%
+  );
+  will-change: transform, opacity;
+  pointer-events: none;
+  filter: blur(2px);
+}
+
+/* 来回扫描 + 淡入淡出：顶部淡入 → 底部停顿 → 淡出 → 顶部淡入 */
 @keyframes scan-beam-sweep {
   0% {
-    transform: translateY(-66px); /* 从可视区域外顶部开始 */
+    transform: translateY(-104px);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
   }
   45% {
-    transform: translateY(calc(100vh + 3px)); /* 到达底部 */
+    transform: translateY(calc(100vh + 2px));
+    opacity: 1;
   }
   55% {
-    transform: translateY(calc(100vh + 3px)); /* 短暂停顿 */
+    transform: translateY(calc(100vh + 2px));
+    opacity: 1;
+  }
+  95% {
+    opacity: 1;
   }
   100% {
-    transform: translateY(-66px); /* 回到顶部 */
+    transform: translateY(-104px);
+    opacity: 0;
   }
 }
 
@@ -1078,10 +1117,10 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 
 .scan-indicator-content {
   background: rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(64, 224, 208, 0.4);
+  border: 1px solid rgba(43, 77, 255, 0.3);
   border-radius: 8px;
   padding: 10px 20px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1), 0 0 12px rgba(64, 224, 208, 0.15);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1), 0 0 12px rgba(43, 77, 255, 0.12);
   min-width: 280px;
   max-width: 480px;
 }
@@ -1099,7 +1138,7 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 .scan-dot {
   width: 8px;
   height: 8px;
-  background: #40e0d0;
+  background: #2B4DFF;
   border-radius: 50%;
   animation: scan-dot-pulse 1.2s ease-in-out infinite;
   flex-shrink: 0;
@@ -1117,10 +1156,10 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 
 @keyframes scan-dot-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(64, 224, 208, 0.6);
+    box-shadow: 0 0 0 0 rgba(43, 77, 255, 0.6);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(64, 224, 208, 0);
+    box-shadow: 0 0 0 6px rgba(43, 77, 255, 0);
   }
 }
 
@@ -1139,7 +1178,7 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 
 .scan-indicator-fill {
   height: 100%;
-  background: linear-gradient(90deg, #40e0d0, #20b2aa);
+  background: linear-gradient(90deg, #2B4DFF, #4A6FFF);
   border-radius: 2px;
   transition: width 0.5s ease-out;
 }
@@ -1167,20 +1206,21 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 /* ── Step2 AI 取景器扫描框 ────────────────────────────────────────── */
 .step2-viewfinder {
   position: absolute;
-  inset: 60px 40px; /* 避开顶部/底部状态栏 */
+  inset: 60px 40px;
   pointer-events: none;
   z-index: 8;
   overflow: hidden;
 }
 
-/* 四角装饰 */
+/* 四角装饰 + 呼吸动画 */
 .vf-corner {
   position: absolute;
   width: 20px;
   height: 20px;
-  border-color: rgba(64, 224, 208, 0.9);
+  border-color: #2B4DFF;
   border-style: solid;
   border-width: 0;
+  animation: vf-corner-breathe 2s ease-in-out infinite;
 }
 
 .vf-tl {
@@ -1195,6 +1235,7 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   right: 0;
   border-top-width: 2px;
   border-right-width: 2px;
+  animation-delay: 0.5s;
 }
 
 .vf-bl {
@@ -1202,6 +1243,7 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   left: 0;
   border-bottom-width: 2px;
   border-left-width: 2px;
+  animation-delay: 1s;
 }
 
 .vf-br {
@@ -1209,60 +1251,101 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   right: 0;
   border-bottom-width: 2px;
   border-right-width: 2px;
+  animation-delay: 1.5s;
 }
 
-/* 扫描区域：复用 Step1 的 scan-beam 样式 */
+/* 四角呼吸动效 */
+@keyframes vf-corner-breathe {
+  0%, 100% {
+    opacity: 0.6;
+    border-color: rgba(43, 77, 255, 0.5);
+    box-shadow: 0 0 4px rgba(43, 77, 255, 0.2);
+  }
+  50% {
+    opacity: 1;
+    border-color: rgba(43, 77, 255, 1);
+    box-shadow: 0 0 8px rgba(43, 77, 255, 0.6);
+  }
+}
+
+/* 扫描区域 */
 .vf-scan-area {
   position: absolute;
-  inset: 20px; /* 避开四角装饰 */
+  inset: 20px;
   overflow: hidden;
 }
 
-/* 扫描光束：直接复用 .scan-beam 样式和动画 */
+/* 扫描光束：直接复用 .scan-beam */
 .vf-scan-area .scan-beam {
   position: absolute;
   left: 0;
   right: 0;
-  height: 3px;
+  height: 2px;
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(64, 224, 208, 0.15) 20%,
-    rgba(64, 224, 208, 0.7) 45%,
-    rgba(64, 224, 208, 1) 50%,
-    rgba(64, 224, 208, 0.7) 55%,
-    rgba(64, 224, 208, 0.15) 80%,
+    rgba(43, 77, 255, 0.3) 35%,
+    rgba(43, 77, 255, 0.9) 45%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(43, 77, 255, 0.9) 55%,
+    rgba(43, 77, 255, 0.3) 65%,
     transparent 100%
   );
   box-shadow:
-    0 0 6px 1px rgba(64, 224, 208, 0.9),
-    0 0 18px 4px rgba(64, 224, 208, 0.5),
-    0 0 40px 8px rgba(64, 224, 208, 0.2);
-  will-change: transform;
+    0 0 4px 1px rgba(43, 77, 255, 1),
+    0 0 12px 3px rgba(43, 77, 255, 0.7),
+    0 0 30px 8px rgba(43, 77, 255, 0.4),
+    0 0 60px 16px rgba(43, 77, 255, 0.15);
+  will-change: transform, opacity;
   animation: scan-beam-sweep 3s ease-in-out infinite;
 }
 
-/* 拖尾叠加层：直接复用 .scan-beam::before */
+/* 拖尾 */
 .vf-scan-area .scan-beam::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: -60px;
-  height: 66px;
+  left: -20%;
+  right: -20%;
+  top: -100px;
+  height: 104px;
+  background:
+    radial-gradient(
+      ellipse 80% 100% at 50% 0%,
+      rgba(43, 77, 255, 0.02) 0%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      transparent 15%,
+      rgba(43, 77, 255, 0.01) 30%,
+      rgba(43, 77, 255, 0.04) 50%,
+      rgba(43, 77, 255, 0.08) 70%,
+      rgba(43, 77, 255, 0.15) 85%,
+      rgba(43, 77, 255, 0.3) 95%,
+      rgba(255, 255, 255, 0.6) 100%
+    );
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+.vf-scan-area .scan-beam::after {
+  content: '';
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: -30px;
+  height: 34px;
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    transparent 10%,
-    rgba(64, 224, 208, 0.02) 30%,
-    rgba(64, 224, 208, 0.08) 50%,
-    rgba(64, 224, 208, 0.12) 70%,
-    rgba(64, 224, 208, 0.15) 85%,
-    rgba(64, 224, 208, 0.4) 95%,
-    rgba(64, 224, 208, 1) 100%
+    rgba(43, 77, 255, 0.05) 30%,
+    rgba(43, 77, 255, 0.2) 60%,
+    rgba(255, 255, 255, 0.5) 100%
   );
-  will-change: transform;
+  will-change: transform, opacity;
   pointer-events: none;
+  filter: blur(2px);
 }
 
 /* 取景器淡入淡出 */
