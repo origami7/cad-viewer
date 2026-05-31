@@ -106,21 +106,21 @@ watch(guideDialogVisible, (val) => {
 const quantityCards: FeatureCard[] = [
   {
     title: 'AI一键算量',
-    description: '上传图纸自动识别，一键生成精准工程量清单',
+    description: 'AI自动识图和算量，告别重复枯燥的人工识别和建模',
     iconName: 'Connection',
     iconBgColor: '#e6f4ff',
     iconColor: '#3761ff',
   },
   {
-    title: '算量结果可视化',
-    description: '图表直观展示，分类统计清晰明了',
+    title: 'AI一键BIM生模',
+    description: 'MAXI大模型解析CAD图纸获取BIM语义信息，一键生模',
     iconName: 'DataLine',
     iconBgColor: '#e6f4ff',
     iconColor: '#3761ff',
   },
   {
-    title: '支持复核完善',
-    description: '人工复核调整，确保算量结果准确无误',
+    title: 'Al一键组价',
+    description: '市场价、信息价入库，大模型自动匹配构件价格',
     iconName: 'Edit',
     iconBgColor: '#e6f4ff',
     iconColor: '#3761ff',

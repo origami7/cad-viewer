@@ -1,11 +1,13 @@
 <template>
   <div class="features-section">
-    <el-row :gutter="24">
-      <el-col v-for="(card, index) in cards" :key="index" :span="8">
-        <div
-          class="feature-card"
-          @click="handleCardClick(card, index)"
-        >
+    <div class="features-grid">
+      <div
+        v-for="(card, index) in cards"
+        :key="index"
+        class="feature-card"
+        @click="handleCardClick(card, index)"
+      >
+        <div class="feature-header">
           <div
             class="feature-icon"
             :style="{
@@ -18,10 +20,10 @@
             </el-icon>
           </div>
           <h3 class="feature-title">{{ card.title }}</h3>
-          <p class="feature-desc">{{ card.description }}</p>
         </div>
-      </el-col>
-    </el-row>
+        <p class="feature-desc">{{ card.description }}</p>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -70,6 +72,12 @@ function handleCardClick(card: FeatureCard, index: number) {
   width: 100%;
 }
 
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
 .feature-card {
   background-color: #ffffff;
   border-radius: 16px;
@@ -83,6 +91,13 @@ function handleCardClick(card: FeatureCard, index: number) {
   transform: translateY(-4px);
 }
 
+.feature-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .feature-icon {
   width: 56px;
   height: 56px;
@@ -90,14 +105,15 @@ function handleCardClick(card: FeatureCard, index: number) {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 16px;
+  flex-shrink: 0;
 }
 
 .feature-title {
   font-size: 18px;
   font-weight: 600;
   color: #1a1a1a;
-  margin: 0 0 8px 0;
+  margin: 0;
+  flex: 1;
 }
 
 .feature-desc {
