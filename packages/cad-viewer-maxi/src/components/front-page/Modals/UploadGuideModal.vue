@@ -4,7 +4,7 @@
       <div v-if="localVisible" class="modal-overlay" @click.self="handleCancel">
         <div class="modal-content">
           <div class="modal-header">
-            <h2 class="modal-title">算量参数设置</h2>
+            <h2 class="modal-title">自定义AGENT</h2>
             <button class="modal-close" @click="handleCancel">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" />
