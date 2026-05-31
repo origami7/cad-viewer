@@ -81,14 +81,13 @@ export function useBimExport() {
         return
       }
 
+      // bimStatus === 2：仍在生成中，继续轮询
       if (detail.data?.bimStatus === 2) {
-        // 仍在生成中，继续轮询
         continue
       }
 
-      // bimStatus === 0 或未定义：未开始或异常，停止轮询
-      ElMessage.error('BIM模型生成失败，请稍后重试')
-      return
+      // bimStatus === 0 或 undefined：视为仍在处理中，继续轮询
+      // 不提前报失败，直至 100 轮轮询结束
     }
 
     ElMessage.warning('BIM模型生成超时，请稍后刷新重试')
