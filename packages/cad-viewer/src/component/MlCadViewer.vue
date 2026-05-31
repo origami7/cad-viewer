@@ -94,6 +94,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { initializeCadViewer, store } from '../app'
+import { AcApSettingManager } from '@mlightcad/cad-simple-viewer'
 import {
   ensureColorThemeSync,
   isDark,
@@ -414,6 +415,7 @@ onMounted(async () => {
 
   // Initialize the CAD viewer with the internal canvas
   if (containerRef.value) {
+    AcApSettingManager.instance.isShowCommandLine = false
     initializeCadViewer({
       container: containerRef.value,
       baseUrl: props.baseUrl,
