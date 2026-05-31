@@ -270,28 +270,13 @@ const {
 // ─── 统一消息列表（role 区分 user / ai，isProgress 标记算量消息） ───────────
 const messages = ref<ChatMessage[]>([])
 
-// 进入页面时若已有 projectId，直接启动轮询（从 store 恢复状态）
-if (store.projectId !== null) {
-  if (store.inputText) {
-    messages.value.push({ role: 'user', text: store.inputText })
-    messages.value.push({
-      role: 'ai',
-      text: '正在进行工程量计算，请稍候...',
-      isProgress: true,
-    })
-    store.inputText = ''
-  }
-  seedProgress()
-  startPolling(store.projectId)
-}
-
 // Canvas list (populated after drawing-split completes)
 const canvasList = ref<CanvasDto[]>([])
 
 // DWG → DXF 转换后的文件 URL（由 getCanvas 接口返回）
 const dwg2dxfUrl = ref<string>('')
 
-// Canvas list (populated after drawing-split completes)
+// CAD Viewer 就绪前禁止提前启动轮询
 
 // Initialize
 const onViewerCreate = () => {
@@ -310,6 +295,21 @@ const onViewerCreate = () => {
     new AcApQuitCmd()
   )
   console.log('[DEBUG] CAD Viewer created.')
+
+  // 等待 Viewer 就绪后，再启动计量流程（防止 CAD 操作在 Viewer 未创建时执行）
+  if (store.projectId !== null) {
+    if (store.inputText) {
+      messages.value.push({ role: 'user', text: store.inputText })
+      messages.value.push({
+        role: 'ai',
+        text: '正在进行工程量计算，请稍候...',
+        isProgress: true,
+      })
+      store.inputText = ''
+    }
+    seedProgress()
+    startPolling(store.projectId)
+  }
 }
 
 /** SQL 查询结果标注的 CAD layer 名称（需与 markRowsOnCanvas / clear 时保持一致） */
