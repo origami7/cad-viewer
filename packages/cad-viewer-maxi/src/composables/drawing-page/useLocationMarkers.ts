@@ -166,12 +166,17 @@ class LocationMarkerManager {
 
     ids.push(line1.objectId, line2.objectId)
 
-    this.markerMap.set(layerName, {
-      markerIds: ids,
-      color,
-      position: { x: marker.x, y: marker.y },
-      label: marker.label
-    })
+    const existing = this.markerMap.get(layerName)
+    if (existing) {
+      existing.markerIds.push(...ids)
+    } else {
+      this.markerMap.set(layerName, {
+        markerIds: ids,
+        color,
+        position: { x: marker.x, y: marker.y },
+        label: marker.label,
+      })
+    }
 
     return ids
   }

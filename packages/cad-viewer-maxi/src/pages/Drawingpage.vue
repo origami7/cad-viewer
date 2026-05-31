@@ -998,23 +998,30 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   pointer-events: none;
   overflow: hidden;
   z-index: 9;
-  /* 雷达网格背景 */
+  /* 蓝色微光底板 + 网格线 */
   background:
     /* 水平网格线 */
     repeating-linear-gradient(
       0deg,
       transparent 0px,
-      transparent 39px,
-      rgba(43, 77, 255, 0.03) 39px,
-      rgba(43, 77, 255, 0.03) 40px
+      transparent 49px,
+      rgba(43, 77, 255, 0.1) 49px,
+      rgba(43, 77, 255, 0.1) 50px
     ),
     /* 垂直网格线 */
     repeating-linear-gradient(
       90deg,
       transparent 0px,
-      transparent 39px,
-      rgba(43, 77, 255, 0.03) 39px,
-      rgba(43, 77, 255, 0.03) 40px
+      transparent 49px,
+      rgba(43, 77, 255, 0.1) 49px,
+      rgba(43, 77, 255, 0.1) 50px
+    ),
+    /* 微弱蓝色底板 */
+    linear-gradient(
+      180deg,
+      rgba(43, 77, 255, 0.02) 0%,
+      rgba(43, 77, 255, 0.01) 50%,
+      rgba(43, 77, 255, 0.03) 100%
     );
 }
 

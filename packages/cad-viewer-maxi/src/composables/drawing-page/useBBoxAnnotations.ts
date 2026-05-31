@@ -37,7 +37,7 @@ function toAcGiLineWeight(value: number): AcGiLineWeight {
 }
 
 interface BBoxData {
-  polylineId: AcDbObjectId
+  polylineIds: AcDbObjectId[]
 }
 
 class BBoxAnnotationManager {
@@ -131,7 +131,12 @@ class BBoxAnnotationManager {
     db.tables.blockTable.modelSpace.appendEntity(polyline)
     view.addEntity(polyline)
 
-    this.bboxMap.set(layerName, { polylineId: polyline.objectId })
+    const existing = this.bboxMap.get(layerName)
+    if (existing) {
+      existing.polylineIds.push(polyline.objectId)
+    } else {
+      this.bboxMap.set(layerName, { polylineIds: [polyline.objectId] })
+    }
     return true
   }
 
@@ -162,8 +167,10 @@ class BBoxAnnotationManager {
     if (!db) return false
     const data = this.bboxMap.get(layerName)
     if (!data) return false
-    const entity = db.tables.blockTable.getEntityById(data.polylineId)
-    if (entity) entity.erase()
+    for (const id of data.polylineIds) {
+      const entity = db.tables.blockTable.getEntityById(id)
+      if (entity) entity.erase()
+    }
     this.bboxMap.delete(layerName)
     return true
   }
