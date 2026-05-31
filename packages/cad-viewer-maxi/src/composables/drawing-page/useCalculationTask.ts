@@ -190,14 +190,14 @@ export function useCalculationTask() {
 
     try {
       const raw = await getComponent(projectId)
-      componentData.value = raw
-      billTree.value = buildBillTreeFromComponent(raw)
-
       const curStatus = raw.status
 
-      // 第一次到达某个计量模式时，加载一次
+      // 仅在新计量模式首次到达时更新树（status=1/2/3 各自触发一次）
       if (curStatus > loadedMaxStatus) {
         loadedMaxStatus = curStatus
+        componentData.value = raw
+        billTree.value = buildBillTreeFromComponent(raw)
+        billLoading.value = false
         console.log(`[useCalculationTask] getComponent 加载 status=${curStatus}`)
       }
 
