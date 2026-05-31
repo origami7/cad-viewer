@@ -1272,77 +1272,74 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   overflow: hidden;
 }
 
-/* 扫描光束：直接复用 .scan-beam */
+/* 扫描光束：改为拉幕式展开 */
 .vf-scan-area .scan-beam {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(43, 77, 255, 0.3) 35%,
-    rgba(43, 77, 255, 0.9) 45%,
-    rgba(255, 255, 255, 1) 50%,
-    rgba(43, 77, 255, 0.9) 55%,
-    rgba(43, 77, 255, 0.3) 65%,
-    transparent 100%
-  );
-  box-shadow:
-    0 0 4px 1px rgba(43, 77, 255, 1),
-    0 0 12px 3px rgba(43, 77, 255, 0.7),
-    0 0 30px 8px rgba(43, 77, 255, 0.4),
-    0 0 60px 16px rgba(43, 77, 255, 0.15);
-  will-change: transform, opacity;
-  animation: scan-beam-sweep 3s ease-in-out infinite;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+        0 0 4px 1px rgba(43, 77, 255, 1),
+        0 0 12px 3px rgba(43, 77, 255, 0.8),
+        0 0 30px 10px rgba(43, 77, 255, 0.5),
+        0 0 60px 20px rgba(43, 77, 255, 0.25);
+    will-change: height;
+    animation: scan-beam-expand 8s ease-in-out infinite;
 }
 
-/* 拖尾 */
+/* 网格 + 蓝色底板 */
 .vf-scan-area .scan-beam::before {
-  content: '';
-  position: absolute;
-  left: -20%;
-  right: -20%;
-  top: -100px;
-  height: 104px;
-  background:
-    radial-gradient(
-      ellipse 80% 100% at 50% 0%,
-      rgba(43, 77, 255, 0.02) 0%,
-      transparent 100%
-    ),
-    linear-gradient(
-      to bottom,
-      transparent 0%,
-      transparent 15%,
-      rgba(43, 77, 255, 0.01) 30%,
-      rgba(43, 77, 255, 0.04) 50%,
-      rgba(43, 77, 255, 0.08) 70%,
-      rgba(43, 77, 255, 0.15) 85%,
-      rgba(43, 77, 255, 0.3) 95%,
-      rgba(255, 255, 255, 0.6) 100%
-    );
-  will-change: transform, opacity;
-  pointer-events: none;
+    content: '';
+    position: absolute;
+    inset: 0;
+    bottom: 2px;
+    background:
+        repeating-linear-gradient(
+            0deg,
+            transparent 0px,
+            transparent 49px,
+            rgba(43, 77, 255, 0.12) 49px,
+            rgba(43, 77, 255, 0.12) 50px
+        ),
+        repeating-linear-gradient(
+            90deg,
+            transparent 0px,
+            transparent 49px,
+            rgba(43, 77, 255, 0.12) 49px,
+            rgba(43, 77, 255, 0.12) 50px
+        ),
+        linear-gradient(
+            180deg,
+            rgba(43, 77, 255, 0.06) 0%,
+            rgba(43, 77, 255, 0.03) 50%,
+            rgba(43, 77, 255, 0.08) 100%
+        );
+    pointer-events: none;
 }
 
+/* 扫描线发光拖尾 */
 .vf-scan-area .scan-beam::after {
-  content: '';
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  top: -30px;
-  height: 34px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(43, 77, 255, 0.05) 30%,
-    rgba(43, 77, 255, 0.2) 60%,
-    rgba(255, 255, 255, 0.5) 100%
-  );
-  will-change: transform, opacity;
-  pointer-events: none;
-  filter: blur(2px);
+    content: '';
+    position: absolute;
+    left: -5%;
+    right: -5%;
+    bottom: 2px;
+    height: 80px;
+    background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(43, 77, 255, 0.02) 20%,
+        rgba(43, 77, 255, 0.06) 50%,
+        rgba(43, 77, 255, 0.15) 80%,
+        rgba(43, 77, 255, 0.4) 95%,
+        rgba(255, 255, 255, 0.5) 100%
+    );
+    transform: translateY(100%);
+    will-change: transform;
+    pointer-events: none;
+    filter: blur(1px);
 }
 
 /* 取景器淡入淡出 */

@@ -159,4 +159,6 @@ export interface PropertyItem {
   key: string
   value: string | number | boolean
   highlight?: boolean
+  /** 是否为图片 URL，渲染为 <img> */
+  isImage?: boolean
 }

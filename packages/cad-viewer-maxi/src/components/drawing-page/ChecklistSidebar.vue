@@ -168,7 +168,16 @@
                     <!-- 分组模式下，展示当前 Tab 组的公共字段 -->
                     <tr v-for="prop in activeProps" :key="prop.key">
                       <td class="prop-key-cell">{{ prop.key }}</td>
-                      <td class="prop-val-cell" :title="String(prop.value)">{{ prop.value }}</td>
+                      <td :class="['prop-val-cell', { 'prop-val-cell--img': prop.isImage }]">
+                        <!-- 图片展示 -->
+                        <img
+                          v-if="prop.isImage && prop.value"
+                          :src="String(prop.value)"
+                          class="prop-legend-img"
+                          alt="图例"
+                        />
+                        <span v-else :title="String(prop.value)">{{ prop.value }}</span>
+                      </td>
                     </tr>
                     <!-- 明细合计行（details.amount 之和） -->
                     <tr class="prop-row--sum">
@@ -525,14 +534,22 @@ const activeProps = computed<PropertyItem[]>(() => {
   if (!activeNode.value) return []
   const g = activeGroup.value
   if (g) {
-    return [
+    const props: PropertyItem[] = []
+
+    // 图例外显（pngUrl 优先展示图片）
+    if (g.pngUrl) {
+      props.push({ key: '图例', value: g.pngUrl, highlight: false, isImage: true })
+    }
+
+    props.push(
       { key: '楼栋名称', value: g.buildName ?? '—', highlight: false },
       { key: '构件名称', value: g.componentName ?? '—', highlight: true },
       { key: '构件类型', value: g.componentType ?? '—', highlight: false },
       { key: '规格', value: g.specification ?? '—', highlight: false },
       { key: '材质', value: g.material ?? '—', highlight: false },
       { key: '单位', value: g.unit ?? '—', highlight: false },
-    ]
+    )
+    return props
   }
   const p = activeNode.value.properties ?? {}
   const entries = [
@@ -1236,6 +1253,37 @@ function onSearchInput() {
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;
+}
+
+/** 图片值单元格：允许显示完整图片 */
+.prop-val-cell--img {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+/** 图例外显图片 */
+.prop-legend-img {
+  display: block;
+  max-width: 120px;
+  max-height: 80px;
+  width: auto;
+  height: auto;
+  border: 1px solid #e8e8e8;
+  border-radius: 6px;
+  background: #fafafa;
+  object-fit: contain;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  /* 图片行允许显示完整 */
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+.prop-legend-img:hover {
+  border-color: #3761ff;
+  box-shadow: 0 2px 8px rgba(55, 97, 255, 0.2);
 }
 
 .prop-val--highlight {

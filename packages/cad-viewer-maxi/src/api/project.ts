@@ -321,6 +321,8 @@ export interface ComponentDetailGroupResponse {
   material: string
   unit: string
   totalAmount: number
+  /** 图例 PNG 地址，根据 legend 从 component_sample 表查询，未查到时为 null */
+  pngUrl: string | null
   details?: ComponentDetailDto[]
 }
 
