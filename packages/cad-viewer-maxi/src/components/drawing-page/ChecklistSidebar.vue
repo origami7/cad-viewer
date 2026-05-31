@@ -182,7 +182,7 @@
                     <!-- 明细合计行（details.amount 之和） -->
                     <tr class="prop-row--sum">
                       <td class="prop-key-cell">合计数量</td>
-                      <td class="prop-val-cell prop-val--highlight">{{ computedTotalAmount }}</td>
+                      <td class="prop-val-cell prop-val--highlight">{{ computedTotalAmountFormula }}</td>
                     </tr>
                   </template>
                   <template v-else>
@@ -521,12 +521,13 @@ const activeGroup = computed<ComponentDetailGroupResponse | null>(() =>
   detailGroups.value[activeGroupIndex.value] ?? null,
 )
 
-/** details[].amount 之和（绕过 API 返回的 totalAmount，由前端自行计算） */
-const computedTotalAmount = computed<number>(() => {
-  if (!detailGroups.value.length) return 0
-  return detailGroups.value.reduce((sum, g) => {
-    return sum + (g.details ?? []).reduce((s, d) => s + (d.amount ?? 0), 0)
-  }, 0)
+/** details[].amount 汇总表达式，如 "1+1+1+1=4" */
+const computedTotalAmountFormula = computed<string>(() => {
+  if (!detailGroups.value.length) return '0=0'
+  const allAmounts = detailGroups.value.flatMap((g) => (g.details ?? []).map((d) => d.amount ?? 0))
+  const total = allAmounts.reduce((s, v) => s + v, 0)
+  const formula = allAmounts.join('+')
+  return `${formula}=${total}`
 })
 
 /** 当前 Tab 的构件属性 */
@@ -549,6 +550,11 @@ const activeProps = computed<PropertyItem[]>(() => {
       { key: '材质', value: g.material ?? '—', highlight: false },
       { key: '单位', value: g.unit ?? '—', highlight: false },
     )
+    // 取 details[0] 的安装高度
+    const firstDetail = g.details?.[0]
+    if (firstDetail?.installationHeight) {
+      props.push({ key: '安装高度', value: firstDetail.installationHeight, highlight: false })
+    }
     return props
   }
   const p = activeNode.value.properties ?? {}
