@@ -56,9 +56,8 @@
                 style="width: 100%"
               >
                 <el-table-column type="index" label="序号" width="60" align="center" />
-                <el-table-column prop="system" label="专业" align="center" width="100" />
-                <el-table-column prop="componentName" label="构件名称" align="center" min-width="140" />
-                <el-table-column prop="problem" label="疑似问题" align="left" min-width="280" show-overflow-tooltip />
+                <el-table-column prop="componentName" label="构件名称" align="center" min-width="120" />
+                <el-table-column prop="problem" label="疑似问题" align="left" min-width="0" show-overflow-tooltip />
                 <el-table-column label="应用" width="140" align="center">
                   <template #default="{ row }">
                     <div class="action-cell">
@@ -251,8 +250,8 @@ const emit = defineEmits<{
 // ── Drag state ───────────────────────────────────────────────────────────────
 const dragState = ref({
   dragging: false,
-  left: 400,
-  top: 80,
+  left: 550,
+  top: 120,
   startX: 0,
   startY: 0,
   startLeft: 0,
@@ -491,8 +490,8 @@ onMounted(() => {
   position: absolute;
   left: v-bind('`${dragState.left}px`');
   top: v-bind('`${dragState.top}px`');
-  width: min(70vw, 720px);
-  height: 70vh;
+  width: 450px;
+  height: 400px;
   background: #fff;
   border-radius: 12px;
   display: flex;
@@ -586,6 +585,7 @@ onMounted(() => {
 .table-wrapper {
   flex: 1;
   overflow: auto;
+  overflow-x: hidden;
   padding: 0 20px;
   min-height: 0;
 }
