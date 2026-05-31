@@ -160,20 +160,11 @@
                 <label class="form-label">
                   <span class="required-mark">*</span>安装高度
                 </label>
-                <el-select
+                <el-input
                   v-model="modifyForm.installHeight"
-                  placeholder="请选择安装高度"
+                  placeholder="请输入安装高度，如 1.5"
                   class="form-input"
-                >
-                  <el-option label="0.5m" value="0.5" />
-                  <el-option label="1.0m" value="1.0" />
-                  <el-option label="1.5m" value="1.5" />
-                  <el-option label="2.0m" value="2.0" />
-                  <el-option label="2.5m" value="2.5" />
-                  <el-option label="3.0m" value="3.0" />
-                  <el-option label="3.5m" value="3.5" />
-                  <el-option label="4.0m" value="4.0" />
-                </el-select>
+                />
               </div>
               <div class="form-row">
                 <label class="form-label">系统类型</label>
@@ -242,11 +233,11 @@ import { ArrowLeft, ArrowRight, Loading } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getRiskReportList, updateComponent, getComponentCenter, ProjectRiskReport, ComponentBatchUpdateParams, ComponentCenterDto } from '@/api/risk'
 import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
+import { AcApDocManager } from '@mlightcad/cad-simple-viewer'
+import { AcGeBox2d } from '@mlightcad/data-model'
+import { createLocationMarker } from '@/composables/drawing-page'
 
-// CAD viewer API（懒加载，避免 SSR 报错）
-const AcApDocManager = (() => {
-  try { return (window as any).__mlightcad_cad_simple_viewer?.AcApDocManager } catch { return null }
-})()
+const RISK_ANNOTATION_LAYER = '$risk_component_marker'
 
 const props = defineProps<{
   projectId: number
@@ -399,14 +390,9 @@ async function onModify(row: ProjectRiskReport) {
 function navigateToCenter(item: ComponentCenterDto) {
   if (!item.center) return
   try {
-    const view = AcApDocManager?.instance?.curView
+    const view = AcApDocManager.instance?.curView
     if (!view) {
       console.warn('[RiskReportModal] navigateToCenter: curView 不可用')
-      return
-    }
-    const AcGeBox2d = (window as any).__mlightcad_data_model?.AcGeBox2d
-    if (!AcGeBox2d) {
-      console.warn('[RiskReportModal] navigateToCenter: AcGeBox2d 不可用')
       return
     }
 
@@ -420,6 +406,8 @@ function navigateToCenter(item: ComponentCenterDto) {
         { x: Math.max(dual[0].x, dual[1].x) + pad, y: Math.max(dual[0].y, dual[1].y) + pad },
       )
       view.zoomTo(box, 1)
+      createLocationMarker({ x: dual[0].x, y: dual[0].y, color: '#FF3300', layerName: RISK_ANNOTATION_LAYER })
+      createLocationMarker({ x: dual[1].x, y: dual[1].y, color: '#FF3300', layerName: RISK_ANNOTATION_LAYER })
       console.log(`[RiskReportModal] 导航至线段 [(${dual[0].x}, ${dual[0].y}) → (${dual[1].x}, ${dual[1].y})]`)
       return
     }
@@ -435,6 +423,7 @@ function navigateToCenter(item: ComponentCenterDto) {
     const box = new AcGeBox2d()
     box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
     view.zoomTo(box, 1)
+    createLocationMarker({ x, y, color: '#FF3300', layerName: RISK_ANNOTATION_LAYER })
     console.log(`[RiskReportModal] 导航至点 (${x}, ${y})`)
   }
   catch (err) {
@@ -448,7 +437,7 @@ async function handleModifySubmit() {
     return
   }
   if (!modifyForm.value.installHeight) {
-    ElMessage.warning('请选择安装高度')
+    ElMessage.warning('请输入安装高度')
     return
   }
   if (!currentModifyRow.value) return
@@ -502,7 +491,7 @@ onMounted(() => {
   position: absolute;
   left: v-bind('`${dragState.left}px`');
   top: v-bind('`${dragState.top}px`');
-  width: min(80vw, 960px);
+  width: min(70vw, 720px);
   height: 70vh;
   background: #fff;
   border-radius: 12px;
