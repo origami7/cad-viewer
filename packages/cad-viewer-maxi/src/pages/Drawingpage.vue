@@ -56,6 +56,26 @@
         </div>
       </Transition>
 
+      <!-- Step2 主体构件识别 - AI 取景器扫描框 -->
+      <Transition name="viewfinder-fade">
+        <div
+          v-if="step2ScanState.active"
+          class="step2-viewfinder"
+          aria-hidden="true"
+        >
+          <!-- 四角装饰 -->
+          <span class="vf-corner vf-tl" />
+          <span class="vf-corner vf-tr" />
+          <span class="vf-corner vf-bl" />
+          <span class="vf-corner vf-br" />
+
+          <!-- 取景器内扫描线 -->
+          <div class="vf-scan-area">
+            <div class="scan-beam" />
+          </div>
+        </div>
+      </Transition>
+
       <!-- Step2 主体构件识别 - 图框漫游扫描进度指示器 -->
       <Transition name="highlight-fade">
         <div
@@ -972,11 +992,13 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   z-index: 9;
 }
 
+/* 拖尾扫描光束：主光束 + 渐变拖尾 */
 .scan-beam {
   position: absolute;
   left: 0;
   right: 0;
   height: 3px;
+  /* 主光束：中心亮、边缘渐隐 */
   background: linear-gradient(
     to bottom,
     transparent 0%,
@@ -991,17 +1013,46 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
     0 0 6px 1px rgba(64, 224, 208, 0.9),
     0 0 18px 4px rgba(64, 224, 208, 0.5),
     0 0 40px 8px rgba(64, 224, 208, 0.2);
-  transform: translateY(-3px);
-  animation: scan-beam-travel 2.4s ease-in-out infinite;
   will-change: transform;
+  animation: scan-beam-sweep 3s ease-in-out infinite;
 }
 
-@keyframes scan-beam-travel {
+/* 拖尾叠加层：在主光束上方延伸渐变尾迹 */
+.scan-beam::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -60px;      /* 向上延伸 60px 形成拖尾 */
+  height: 66px;    /* 3px 主光束 + 63px 拖尾 */
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 10%,
+    rgba(64, 224, 208, 0.02) 30%,
+    rgba(64, 224, 208, 0.08) 50%,
+    rgba(64, 224, 208, 0.12) 70%,
+    rgba(64, 224, 208, 0.15) 85%,
+    rgba(64, 224, 208, 0.4) 95%,
+    rgba(64, 224, 208, 1) 100%
+  );
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* 来回扫描动画：从顶部→底部→顶部 */
+@keyframes scan-beam-sweep {
   0% {
-    transform: translateY(-3px);
+    transform: translateY(-66px); /* 从可视区域外顶部开始 */
+  }
+  45% {
+    transform: translateY(calc(100vh + 3px)); /* 到达底部 */
+  }
+  55% {
+    transform: translateY(calc(100vh + 3px)); /* 短暂停顿 */
   }
   100% {
-    transform: translateY(calc(100vh + 3px));
+    transform: translateY(-66px); /* 回到顶部 */
   }
 }
 
@@ -1111,5 +1162,116 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 .highlight-fade-leave-to {
   opacity: 0;
   transform: translateX(-50%) translateY(-10px);
+}
+
+/* ── Step2 AI 取景器扫描框 ────────────────────────────────────────── */
+.step2-viewfinder {
+  position: absolute;
+  inset: 60px 40px; /* 避开顶部/底部状态栏 */
+  pointer-events: none;
+  z-index: 8;
+  overflow: hidden;
+}
+
+/* 四角装饰 */
+.vf-corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: rgba(64, 224, 208, 0.9);
+  border-style: solid;
+  border-width: 0;
+}
+
+.vf-tl {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+
+.vf-tr {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+
+.vf-bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+
+.vf-br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+/* 扫描区域：复用 Step1 的 scan-beam 样式 */
+.vf-scan-area {
+  position: absolute;
+  inset: 20px; /* 避开四角装饰 */
+  overflow: hidden;
+}
+
+/* 扫描光束：直接复用 .scan-beam 样式和动画 */
+.vf-scan-area .scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(64, 224, 208, 0.15) 20%,
+    rgba(64, 224, 208, 0.7) 45%,
+    rgba(64, 224, 208, 1) 50%,
+    rgba(64, 224, 208, 0.7) 55%,
+    rgba(64, 224, 208, 0.15) 80%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 6px 1px rgba(64, 224, 208, 0.9),
+    0 0 18px 4px rgba(64, 224, 208, 0.5),
+    0 0 40px 8px rgba(64, 224, 208, 0.2);
+  will-change: transform;
+  animation: scan-beam-sweep 3s ease-in-out infinite;
+}
+
+/* 拖尾叠加层：直接复用 .scan-beam::before */
+.vf-scan-area .scan-beam::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -60px;
+  height: 66px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 10%,
+    rgba(64, 224, 208, 0.02) 30%,
+    rgba(64, 224, 208, 0.08) 50%,
+    rgba(64, 224, 208, 0.12) 70%,
+    rgba(64, 224, 208, 0.15) 85%,
+    rgba(64, 224, 208, 0.4) 95%,
+    rgba(64, 224, 208, 1) 100%
+  );
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* 取景器淡入淡出 */
+.viewfinder-fade-enter-active,
+.viewfinder-fade-leave-active {
+  transition: opacity 0.5s ease;
+}
+.viewfinder-fade-enter-from,
+.viewfinder-fade-leave-to {
+  opacity: 0;
 }
 </style>
