@@ -52,14 +52,14 @@ export const STEP_DEFINITIONS: Omit<CalculationStep, 'percentage' | 'status' | '
     name: '属性规格推理',
     timeWindow: 0,
     estimatedDuration: 120,
-    backendNodes: ['inference-property', 'search_common_info_node'],
+    backendNodes: ['inference-property'],
   },
   {
     id: 4,
     name: '其他构件生成',
     timeWindow: 0,
     estimatedDuration: 90,
-    backendNodes: ['other-component-complete'],
+    backendNodes: ['search_common_info_node'],
   },
 ]
 

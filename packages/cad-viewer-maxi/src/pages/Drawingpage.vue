@@ -1003,7 +1003,7 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
 }
 
 /* ── 拉幕式扫描效果 ────────────────────────────────────────────── */
-/* 扫描光束容器：从顶部展开，高度从 0% 到 100% */
+/* 扫描光束容器：从顶部展开，到底部后消失，重新从顶部开始 */
 .scan-beam {
   position: absolute;
   top: 0;
@@ -1018,7 +1018,7 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
     0 0 40px 6px rgba(43, 77, 255, 0.6),
     0 0 80px 16px rgba(43, 77, 255, 0.3);
   will-change: height;
-  animation: scan-beam-expand 8s ease-in-out infinite;
+  animation: scan-beam-expand 5s linear infinite;
 }
 
 /* 网格 + 蓝色底板：绑定在光束上方展开的区域 */
@@ -1055,19 +1055,13 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   pointer-events: none;
 }
 
-/* 展开动画：从 0% 高度 → 100% 高度 → 回缩 → 循环 */
+/* 单向下扫动画：0→100% 匀速展开，到达底部瞬间重置回顶部 */
 @keyframes scan-beam-expand {
   0% {
     height: 0;
   }
-  40% {
-    height: 100%;
-  }
-  60% {
-    height: 100%;
-  }
   100% {
-    height: 0;
+    height: 100%;
   }
 }
 
@@ -1265,7 +1259,7 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
         0 0 40px 6px rgba(43, 77, 255, 0.6),
         0 0 80px 16px rgba(43, 77, 255, 0.3);
     will-change: height;
-    animation: scan-beam-expand 8s ease-in-out infinite;
+    animation: scan-beam-expand 5s linear infinite;
 }
 
 /* 网格 + 蓝色底板 */
