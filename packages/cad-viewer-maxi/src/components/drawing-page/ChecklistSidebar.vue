@@ -153,19 +153,18 @@
 
             <!-- 构件属性表（双列表格：左侧属性名，右侧属性值） -->
             <div
-              v-if="activeNode || detailGroups.length > 0"
+              v-if="activeNode"
               class="props-table-wrap-inner"
             >
-              <table class="props-two-col-table">
-                <thead>
-                  <tr>
-                    <th class="col-key">属性信息</th>
-                    <th class="col-val">属性值</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <template v-if="detailGroups.length > 0">
-                    <!-- 分组模式下，展示当前 Tab 组的公共字段 -->
+              <template v-if="detailGroups.length > 0">
+                <table class="props-two-col-table">
+                  <thead>
+                    <tr>
+                      <th class="col-key">属性信息</th>
+                      <th class="col-val">属性值</th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     <tr v-for="prop in activeProps" :key="prop.key">
                       <td class="prop-key-cell">{{ prop.key }}</td>
                       <td :class="['prop-val-cell', { 'prop-val-cell--img': prop.isImage }]">
@@ -184,17 +183,13 @@
                       <td class="prop-key-cell">合计数量</td>
                       <td class="prop-val-cell prop-val--highlight">{{ computedTotalAmountFormula }}</td>
                     </tr>
-                  </template>
-                  <template v-else>
-                    <!-- 无分组时，展示节点自身属性 -->
-                    <tr v-for="prop in activeProps" :key="prop.key">
-                      <td class="prop-key-cell">{{ prop.key }}</td>
-                      <td class="prop-val-cell" :title="String(prop.value)">{{ prop.value }}</td>
-                    </tr>
-                  </template>
-                </tbody>
-              </table>
-
+                  </tbody>
+                </table>
+              </template>
+              <div v-else class="props-empty">
+                <el-icon class="props-empty-icon"><Document /></el-icon>
+                <span>{{ detailLoading ? '正在获取属性明细...' : '暂无构件明细数据' }}</span>
+              </div>
             </div>
 
             <!-- 无选中节点时展示空状态 -->
@@ -557,18 +552,7 @@ const activeProps = computed<PropertyItem[]>(() => {
     }
     return props
   }
-  const p = activeNode.value.properties ?? {}
-  const entries = [
-    { key: '名称', value: activeNode.value.name, highlight: true },
-    { key: '规格型号', value: p['spec'] ?? p['规格型号'] ?? '—', highlight: false },
-    { key: '计量单位', value: activeNode.value.unit ?? '—', highlight: false },
-    { key: '工程量', value: activeNode.value.quantity ?? '—', highlight: true },
-    { key: '计算式', value: p['formula'] ?? p['计算式'] ?? '—', highlight: false },
-    { key: '所属系统', value: p['system'] ?? p['所属系统'] ?? '—', highlight: false },
-    { key: '材质', value: p['material'] ?? p['材质'] ?? '—', highlight: false },
-    { key: '图层', value: p['layer'] ?? p['图层'] ?? '—', highlight: false },
-  ]
-  return entries.filter((e) => e.value !== '—')
+  return []
 })
 
 /**
