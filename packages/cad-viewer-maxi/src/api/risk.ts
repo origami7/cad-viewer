@@ -149,3 +149,55 @@ export async function updateComponent(params: ComponentBatchUpdateParams): Promi
 
   return result.data
 }
+
+// ─── Component Center / 构件中心坐标 ─────────────────────────────────────────
+
+export interface ComponentCenterDto {
+  /** 所属 canvas 的 id */
+  canvasId: string
+  /** 构件名称 */
+  componentName: string
+  /** 中心坐标字符串，如 "(x, y)" 或 "(x1,y1),(x2,y2)" */
+  center: string
+  /** 边界框字符串，如 "(x1,y1,x2,y2)" */
+  bbox: string
+  /** 分类：1=平面图，2=系统图，3=设计说明，4=其他 */
+  category: 1 | 2 | 3 | 4
+  /** 图例名称 */
+  legend: string
+}
+
+export interface GetComponentCenterResponse {
+  code: number
+  msg: string
+  data: ComponentCenterDto[] | null
+}
+
+/**
+ * 根据项目 ID 和构件名称查询构件在图纸中的中心坐标。
+ * 接口: POST /project/getComponentcenter
+ */
+export async function getComponentCenter(
+  projectId: number,
+  componentName: string,
+): Promise<ComponentCenterDto[]> {
+  const response = await fetch(`${BASE_URL}/project/getComponentcenter`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ projectId, componentName }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`网络错误: ${response.status}`)
+  }
+
+  const result: GetComponentCenterResponse = await response.json()
+  if (result.code !== 200) {
+    throw new Error(result.msg || '获取构件坐标失败')
+  }
+
+  return result.data ?? []
+}

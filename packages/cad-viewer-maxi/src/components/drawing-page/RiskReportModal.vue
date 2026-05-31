@@ -5,7 +5,7 @@
         <div class="risk-modal-box">
 
           <!-- ── Header ─────────────────────────────────────────────── -->
-          <div class="modal-header">
+          <div class="modal-header" @mousedown="onHeaderMousedown">
             <div class="modal-title">AI风险项提示</div>
             <div class="modal-actions">
               <button class="modal-close-btn" @click="emit('close')">
@@ -240,7 +240,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { ArrowLeft, ArrowRight, Loading } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { getRiskReportList, updateComponent, ProjectRiskReport, ComponentBatchUpdateParams } from '@/api/risk'
+import { getRiskReportList, updateComponent, getComponentCenter, ProjectRiskReport, ComponentBatchUpdateParams, ComponentCenterDto } from '@/api/risk'
+import { parseSingleCenter, parseDualCenter } from '@/utils/centerCoords'
+
+// CAD viewer API（懒加载，避免 SSR 报错）
+const AcApDocManager = (() => {
+  try { return (window as any).__mlightcad_cad_simple_viewer?.AcApDocManager } catch { return null }
+})()
 
 const props = defineProps<{
   projectId: number
@@ -250,6 +256,40 @@ const emit = defineEmits<{
   close: []
   refresh: []
 }>()
+
+// ── Drag state ───────────────────────────────────────────────────────────────
+const dragState = ref({
+  dragging: false,
+  left: 400,
+  top: 80,
+  startX: 0,
+  startY: 0,
+  startLeft: 0,
+  startTop: 0,
+})
+
+function onHeaderMousedown(e: MouseEvent) {
+  if ((e.target as HTMLElement).closest('.modal-close-btn')) return
+  dragState.value.dragging = true
+  dragState.value.startX = e.clientX
+  dragState.value.startY = e.clientY
+  dragState.value.startLeft = dragState.value.left
+  dragState.value.startTop = dragState.value.top
+  document.addEventListener('mousemove', onMousemove)
+  document.addEventListener('mouseup', onMouseup)
+}
+
+function onMousemove(e: MouseEvent) {
+  if (!dragState.value.dragging) return
+  dragState.value.left = dragState.value.startLeft + (e.clientX - dragState.value.startX)
+  dragState.value.top = dragState.value.startTop + (e.clientY - dragState.value.startY)
+}
+
+function onMouseup() {
+  dragState.value.dragging = false
+  document.removeEventListener('mousemove', onMousemove)
+  document.removeEventListener('mouseup', onMouseup)
+}
 
 const loading = ref(false)
 const currentPage = ref(1)
@@ -328,7 +368,7 @@ function handlePageClick(p: number | string) {
   fetchList()
 }
 
-function onModify(row: ProjectRiskReport) {
+async function onModify(row: ProjectRiskReport) {
   currentModifyRow.value = row
   modifyForm.value = {
     componentName: row.componentName,
@@ -340,7 +380,66 @@ function onModify(row: ProjectRiskReport) {
     connectionType: '',
     installMethod: '',
   }
+
+  // 调用 getComponentCenter 获取构件坐标并导航画布
+  try {
+    const centers = await getComponentCenter(props.projectId, row.componentName)
+    if (centers.length > 0) {
+      navigateToCenter(centers[0])
+    }
+  }
+  catch (err) {
+    console.warn('[RiskReportModal] getComponentCenter 失败:', err)
+  }
+
   modifyModalVisible.value = true
+}
+
+/** 根据中心坐标数据导航 CAD 画布 */
+function navigateToCenter(item: ComponentCenterDto) {
+  if (!item.center) return
+  try {
+    const view = AcApDocManager?.instance?.curView
+    if (!view) {
+      console.warn('[RiskReportModal] navigateToCenter: curView 不可用')
+      return
+    }
+    const AcGeBox2d = (window as any).__mlightcad_data_model?.AcGeBox2d
+    if (!AcGeBox2d) {
+      console.warn('[RiskReportModal] navigateToCenter: AcGeBox2d 不可用')
+      return
+    }
+
+    // 优先尝试解析双坐标（起点→终点）
+    const dual = parseDualCenter(item.center)
+    if (dual) {
+      const pad = 200
+      const box = new AcGeBox2d()
+      box.set(
+        { x: Math.min(dual[0].x, dual[1].x) - pad, y: Math.min(dual[0].y, dual[1].y) - pad },
+        { x: Math.max(dual[0].x, dual[1].x) + pad, y: Math.max(dual[0].y, dual[1].y) + pad },
+      )
+      view.zoomTo(box, 1)
+      console.log(`[RiskReportModal] 导航至线段 [(${dual[0].x}, ${dual[0].y}) → (${dual[1].x}, ${dual[1].y})]`)
+      return
+    }
+
+    // 单坐标点
+    const single = parseSingleCenter(item.center)
+    if (!single) {
+      console.warn('[RiskReportModal] center 解析失败:', item.center)
+      return
+    }
+    const [x, y] = single
+    const pad = 200
+    const box = new AcGeBox2d()
+    box.set({ x: x - pad, y: y - pad }, { x: x + pad, y: y + pad })
+    view.zoomTo(box, 1)
+    console.log(`[RiskReportModal] 导航至点 (${x}, ${y})`)
+  }
+  catch (err) {
+    console.warn('[RiskReportModal] navigateToCenter 失败:', err)
+  }
 }
 
 async function handleModifySubmit() {
@@ -395,22 +494,22 @@ onMounted(() => {
 .risk-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: transparent;
   z-index: 2000;
 }
 
 .risk-modal-box {
-  width: 80vw;
-  max-width: 960px;
+  position: absolute;
+  left: v-bind('`${dragState.left}px`');
+  top: v-bind('`${dragState.top}px`');
+  width: min(80vw, 960px);
   height: 70vh;
   background: #fff;
   border-radius: 12px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
@@ -421,6 +520,8 @@ onMounted(() => {
   padding: 14px 20px;
   border-bottom: 1px solid #e8e8e8;
   flex-shrink: 0;
+  cursor: move;
+  user-select: none;
 }
 
 .modal-title {
