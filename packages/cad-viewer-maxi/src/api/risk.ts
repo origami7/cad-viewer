@@ -106,32 +106,30 @@ export async function getRiskReportDetail(id: number): Promise<ProjectRiskReport
   return result.data
 }
 
-// ─── Risk Report Update ────────────────────────────────────────────────────────
+// ─── Component Update (Batch-style single update) ─────────────────────────────
 
-export interface ProjectRiskReportUpdateParams {
-  id: number
-  componentName?: string
+export interface ComponentBatchUpdateParams {
+  projectId: number
+  componentName: string
+  newComponentName?: string
   specification?: string
-  modelType?: string
+  model?: string
   material?: string
-  installHeight?: string
-  systemType?: string
-  connectionType?: string
-  installMethod?: string
+  installationHeight?: string
 }
 
-export interface ProjectRiskReportUpdateResponse {
+export interface ComponentBatchUpdateResponse {
   code: number
   msg: string
   data: boolean
 }
 
 /**
- * 更新风险报告中的构件信息（规格、型号、安装高度、系统类型）。
- * 接口: POST /projectRiskReport/update
+ * 根据项目 ID 和原构件名称精确匹配 component 表中的构件，对指定字段执行部分更新。
+ * 接口: POST /component/updateBatch
  */
-export async function updateRiskReport(params: ProjectRiskReportUpdateParams): Promise<boolean> {
-  const response = await fetch(`${BASE_URL}/projectRiskReport/update`, {
+export async function updateComponent(params: ComponentBatchUpdateParams): Promise<boolean> {
+  const response = await fetch(`${BASE_URL}/component/updateBatch`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -144,7 +142,7 @@ export async function updateRiskReport(params: ProjectRiskReportUpdateParams): P
     throw new Error(`网络错误: ${response.status}`)
   }
 
-  const result: ProjectRiskReportUpdateResponse = await response.json()
+  const result: ComponentBatchUpdateResponse = await response.json()
   if (result.code !== 200) {
     throw new Error(result.msg || '修改失败')
   }

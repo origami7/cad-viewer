@@ -240,7 +240,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ArrowLeft, ArrowRight, Loading } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { getRiskReportList, updateRiskReport, ProjectRiskReport } from '@/api/risk'
+import { getRiskReportList, updateComponent, ProjectRiskReport, ComponentBatchUpdateParams } from '@/api/risk'
 
 const props = defineProps<{
   projectId: number
@@ -248,6 +248,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
+  refresh: []
 }>()
 
 const loading = ref(false)
@@ -353,21 +354,22 @@ async function handleModifySubmit() {
   }
   if (!currentModifyRow.value) return
 
+  const params: ComponentBatchUpdateParams = {
+    projectId: props.projectId,
+    componentName: currentModifyRow.value.componentName,
+    newComponentName: modifyForm.value.componentName,
+    specification: modifyForm.value.specification || undefined,
+    model: modifyForm.value.modelType || undefined,
+    material: modifyForm.value.material || undefined,
+    installationHeight: modifyForm.value.installHeight,
+  }
+
   modifyLoading.value = true
   try {
-    await updateRiskReport({
-      id: currentModifyRow.value.id,
-      componentName: modifyForm.value.componentName,
-      specification: modifyForm.value.specification || undefined,
-      modelType: modifyForm.value.modelType || undefined,
-      material: modifyForm.value.material || undefined,
-      installHeight: modifyForm.value.installHeight,
-      systemType: modifyForm.value.systemType || undefined,
-      connectionType: modifyForm.value.connectionType || undefined,
-      installMethod: modifyForm.value.installMethod || undefined,
-    })
+    await updateComponent(params)
     ElMessage.success('修改成功')
     modifyModalVisible.value = false
+    emit('refresh')
     fetchList()
   }
   catch (err) {

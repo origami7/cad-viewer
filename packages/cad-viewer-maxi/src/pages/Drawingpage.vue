@@ -150,6 +150,7 @@
       v-if="modals.risk.visible.value"
       :project-id="store.projectId ?? 0"
       @close="modals.risk.visible.value = false"
+      @refresh="loadBillTree()"
     />
   </div>
 </template>
