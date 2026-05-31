@@ -262,7 +262,8 @@ const buzTaskId = ref<string | null>(null)
 // ─── 定位点标注 ───────────────────────────────────────────────────────
 const {
   addLocationMarkers,
-  clearLocationMarkers,
+  getLocationMarkerLayerNames,
+  removeLocationMarker,
 } = useLocationMarkers()
 
 // ─── 统一消息列表（role 区分 user / ai，isProgress 标记算量消息） ───────────
@@ -309,6 +310,9 @@ const onViewerCreate = () => {
   )
   console.log('[DEBUG] CAD Viewer created.')
 }
+
+/** SQL 查询结果标注的 CAD layer 名称（需与 markRowsOnCanvas / clear 时保持一致） */
+const SQL_RESULT_LAYER = '$sql_result_center'
 
 /** 将 getCanvas 返回的图纸列表中的 picFrame 渲染为 BBox 边界框 */
 function renderPicFrameBBoxes(canvasList_: CanvasDto[]) {
@@ -357,19 +361,21 @@ function parseAnchorPoint(raw: CanvasDto['anchorPoint']):
 }
 
 function renderAnchorPoints(canvasList_: CanvasDto[]) {
-  clearLocationMarkers()
   const markers: LocationMarker[] = []
   for (const canvas of canvasList_) {
     const point = parseAnchorPoint(canvas.anchorPoint)
     if (!point) continue
     const { axis_key, x, y } = point
     console.log(`[DEBUG] AnchorPoint for "${canvas.name}":`, { axis_key, x, y })
+    // 使用独立 layer，确保与 SQL 查询结果（$sql_result_center）隔离，永不被 markRowsOnCanvas 误清
+    const layerName = `$anchor_point_${canvas.id.replace(/-/g, '_')}`
     markers.push({
       x,
       y,
       label: axis_key || canvas.name,
       color: '#FF0000',
       lineWidth: 50,
+      layerName,
     })
   }
   if (markers.length > 0) {
@@ -486,11 +492,13 @@ async function handleChatSend(query: string) {
  * 完成后自动框选所有坐标。
  */
 function markRowsOnCanvas(rows: Record<string, unknown>[]) {
-  clearLocationMarkers()
+  // 仅清除 SQL 查询结果层（$sql_result_center），保留 anchor_point_* 等常驻标注
+  if (getLocationMarkerLayerNames().includes(SQL_RESULT_LAYER)) {
+    removeLocationMarker(SQL_RESULT_LAYER)
+  }
   clearAllLines()
 
   const allPoints: { x: number; y: number }[] = []
-  const LAYER_NAME = '$sql_result_center'
   const COLOR = '#52c41a'
 
   for (const row of rows) {
@@ -502,7 +510,7 @@ function markRowsOnCanvas(rows: Record<string, unknown>[]) {
       createLine({
         points: [dual[0], dual[1]],
         color: COLOR,
-        layerName: LAYER_NAME,
+        layerName: SQL_RESULT_LAYER,
       })
       allPoints.push(dual[0], dual[1])
     }
@@ -514,7 +522,7 @@ function markRowsOnCanvas(rows: Record<string, unknown>[]) {
         x,
         y,
         color: COLOR,
-        layerName: LAYER_NAME,
+        layerName: SQL_RESULT_LAYER,
       })
       allPoints.push({ x, y })
     }
