@@ -1010,13 +1010,13 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   left: 0;
   right: 0;
   height: 0;
-  /* 底部明亮的扫描线 */
-  border-bottom: 2px solid rgba(255, 255, 255, 0.95);
+  /* 底部锐利的扫描线 */
+  border-bottom: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow:
-    0 0 4px 1px rgba(43, 77, 255, 1),
-    0 0 12px 3px rgba(43, 77, 255, 0.8),
-    0 0 30px 10px rgba(43, 77, 255, 0.5),
-    0 0 60px 20px rgba(43, 77, 255, 0.25);
+    0 0 3px 1px rgba(255, 255, 255, 0.8),
+    0 0 12px 2px rgba(43, 77, 255, 0.9),
+    0 0 40px 6px rgba(43, 77, 255, 0.6),
+    0 0 80px 16px rgba(43, 77, 255, 0.3);
   will-change: height;
   animation: scan-beam-expand 8s ease-in-out infinite;
 }
@@ -1026,55 +1026,33 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
   content: '';
   position: absolute;
   inset: 0;
-  bottom: 2px; /* 留出扫描线位置，避免覆盖 */
+  bottom: 1px;
   background:
-    /* 水平网格线 */
+    /* 水平网格线：白色半透明 */
     repeating-linear-gradient(
       0deg,
       transparent 0px,
       transparent 49px,
-      rgba(43, 77, 255, 0.12) 49px,
-      rgba(43, 77, 255, 0.12) 50px
+      rgba(255, 255, 255, 0.08) 49px,
+      rgba(255, 255, 255, 0.08) 50px
     ),
-    /* 垂直网格线 */
+    /* 垂直网格线：白色半透明 */
     repeating-linear-gradient(
       90deg,
       transparent 0px,
       transparent 49px,
-      rgba(43, 77, 255, 0.12) 49px,
-      rgba(43, 77, 255, 0.12) 50px
+      rgba(255, 255, 255, 0.08) 49px,
+      rgba(255, 255, 255, 0.08) 50px
     ),
-    /* 蓝色底板渐变 */
+    /* 蓝色底板渐变：底部更亮 */
     linear-gradient(
       180deg,
-      rgba(43, 77, 255, 0.06) 0%,
-      rgba(43, 77, 255, 0.03) 50%,
-      rgba(43, 77, 255, 0.08) 100%
+      rgba(43, 77, 255, 0.03) 0%,
+      rgba(43, 77, 255, 0.12) 70%,
+      rgba(43, 77, 255, 0.3) 95%,
+      rgba(43, 77, 255, 0.45) 100%
     );
   pointer-events: none;
-}
-
-/* 扫描线发光拖尾：紧贴扫描线上方的渐隐 */
-.scan-beam::after {
-  content: '';
-  position: absolute;
-  left: -5%;
-  right: -5%;
-  bottom: 2px;
-  height: 80px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(43, 77, 255, 0.02) 20%,
-    rgba(43, 77, 255, 0.06) 50%,
-    rgba(43, 77, 255, 0.15) 80%,
-    rgba(43, 77, 255, 0.4) 95%,
-    rgba(255, 255, 255, 0.5) 100%
-  );
-  transform: translateY(100%);
-  will-change: transform;
-  pointer-events: none;
-  filter: blur(1px);
 }
 
 /* 展开动画：从 0% 高度 → 100% 高度 → 回缩 → 循环 */
@@ -1280,12 +1258,12 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
     left: 0;
     right: 0;
     height: 0;
-    border-bottom: 2px solid rgba(255, 255, 255, 0.95);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.9);
     box-shadow:
-        0 0 4px 1px rgba(43, 77, 255, 1),
-        0 0 12px 3px rgba(43, 77, 255, 0.8),
-        0 0 30px 10px rgba(43, 77, 255, 0.5),
-        0 0 60px 20px rgba(43, 77, 255, 0.25);
+        0 0 3px 1px rgba(255, 255, 255, 0.8),
+        0 0 12px 2px rgba(43, 77, 255, 0.9),
+        0 0 40px 6px rgba(43, 77, 255, 0.6),
+        0 0 80px 16px rgba(43, 77, 255, 0.3);
     will-change: height;
     animation: scan-beam-expand 8s ease-in-out infinite;
 }
@@ -1295,52 +1273,30 @@ function zoomToTwoPoints(p1: { x: number; y: number }, p2: { x: number; y: numbe
     content: '';
     position: absolute;
     inset: 0;
-    bottom: 2px;
+    bottom: 1px;
     background:
         repeating-linear-gradient(
             0deg,
             transparent 0px,
             transparent 49px,
-            rgba(43, 77, 255, 0.12) 49px,
-            rgba(43, 77, 255, 0.12) 50px
+            rgba(255, 255, 255, 0.08) 49px,
+            rgba(255, 255, 255, 0.08) 50px
         ),
         repeating-linear-gradient(
             90deg,
             transparent 0px,
             transparent 49px,
-            rgba(43, 77, 255, 0.12) 49px,
-            rgba(43, 77, 255, 0.12) 50px
+            rgba(255, 255, 255, 0.08) 49px,
+            rgba(255, 255, 255, 0.08) 50px
         ),
         linear-gradient(
             180deg,
-            rgba(43, 77, 255, 0.06) 0%,
-            rgba(43, 77, 255, 0.03) 50%,
-            rgba(43, 77, 255, 0.08) 100%
+            rgba(43, 77, 255, 0.03) 0%,
+            rgba(43, 77, 255, 0.12) 70%,
+            rgba(43, 77, 255, 0.3) 95%,
+            rgba(43, 77, 255, 0.45) 100%
         );
     pointer-events: none;
-}
-
-/* 扫描线发光拖尾 */
-.vf-scan-area .scan-beam::after {
-    content: '';
-    position: absolute;
-    left: -5%;
-    right: -5%;
-    bottom: 2px;
-    height: 80px;
-    background: linear-gradient(
-        to bottom,
-        transparent 0%,
-        rgba(43, 77, 255, 0.02) 20%,
-        rgba(43, 77, 255, 0.06) 50%,
-        rgba(43, 77, 255, 0.15) 80%,
-        rgba(43, 77, 255, 0.4) 95%,
-        rgba(255, 255, 255, 0.5) 100%
-    );
-    transform: translateY(100%);
-    will-change: transform;
-    pointer-events: none;
-    filter: blur(1px);
 }
 
 /* 取景器淡入淡出 */
