@@ -71,7 +71,7 @@ export async function bimQuery(projectId: number): Promise<BimQueryResponse> {
   const response = await fetch(
     `${BASE_URL}/bim/status?projectId=${projectId}`,
     {
-      method: 'POST',
+      method: 'GET',
       headers: {
         'Content-Type': 'application/json',
         ...authHeaders(),
