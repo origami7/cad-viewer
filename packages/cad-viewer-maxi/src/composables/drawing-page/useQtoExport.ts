@@ -14,7 +14,7 @@ export interface QtoCardPayload {
   subtitle: string
 }
 
-const POLL_INTERVAL = 3000
+const POLL_INTERVAL = 5000
 const MAX_POLL_ROUNDS = 100
 
 function delay(ms: number) {
